@@ -14,6 +14,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from urllib.parse import parse_qs, unquote, urlencode
+
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
@@ -402,3 +404,28 @@ async def student_submit_exam(code: str, req: SubmitReq):
         "part3_score": round(part3_score, 2),
         "review": review,
     }
+
+
+class _VercelPathMiddleware:
+    """Restore original /api/... path when Vercel rewrites to /api/index.py?__path=..."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            qs = scope.get("query_string", b"").decode("latin-1")
+            if "__path=" in qs:
+                params = parse_qs(qs, keep_blank_values=True)
+                orig = params.pop("__path", [None])[0]
+                if orig:
+                    restored = unquote(orig)
+                    scope = dict(scope)
+                    scope["path"] = restored
+                    scope["raw_path"] = restored.encode("utf-8")
+                    scope["query_string"] = urlencode(params, doseq=True).encode("latin-1")
+        await self.asgi_app(scope, receive, send)
+
+
+app = _VercelPathMiddleware(app)
+fastapi_app = app.asgi_app

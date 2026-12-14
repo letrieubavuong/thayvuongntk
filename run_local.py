@@ -7,7 +7,7 @@ from pathlib import Path
 import uvicorn
 from fastapi.staticfiles import StaticFiles
 
-from api.index import app
+from api.index import fastapi_app as app
 
 PUBLIC_DIR = Path(__file__).resolve().parent / "public"
 app.mount("/", StaticFiles(directory=str(PUBLIC_DIR), html=True), name="public")
