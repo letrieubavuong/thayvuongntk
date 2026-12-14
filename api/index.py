@@ -38,7 +38,7 @@ from storage import (
     upsert_session,
 )
 
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "123456")
+ADMIN_PASSWORD = (os.environ.get("ADMIN_PASSWORD") or "123456").strip()
 
 app = FastAPI(title="ex_test Online Exam API")
 
