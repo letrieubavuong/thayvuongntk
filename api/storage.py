@@ -17,7 +17,11 @@ import httpx
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 
-LOCAL_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "db.json"
+LOCAL_DB_PATH = (
+    Path("/tmp/ex_test_db.json")
+    if os.environ.get("VERCEL")
+    else Path(__file__).resolve().parent.parent / "data" / "db.json"
+)
 
 
 def is_supabase_enabled() -> bool:

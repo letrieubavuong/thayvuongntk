@@ -138,8 +138,11 @@ async def admin_create_exam(
         "show_explanation": bool(req.show_explanation),
         "questions": req.questions,
     }
-    saved = await save_exam(exam)
-    return {"ok": True, "exam": saved}
+    try:
+        saved = await save_exam(exam)
+        return {"ok": True, "exam": saved, "storage": "supabase" if is_supabase_enabled() else "temp_local"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi lưu đề thi: {e}")
 
 
 @app.get("/api/admin/exams")

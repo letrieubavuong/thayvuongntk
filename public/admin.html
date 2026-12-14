@@ -479,14 +479,19 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
         headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPass },
         body: JSON.stringify(payload)
       });
-      const res = await r.json();
+      const text = await r.text();
+      let res = {};
+      try { res = JSON.parse(text); } catch (e) {}
       if (!r.ok) {
-        showStatus(res.detail || 'Lỗi tạo đề thi.', false);
+        showStatus(`❌ ${res.detail || text || ('HTTP ' + r.status)}`, false);
         return;
       }
       const code = res.exam.code;
       const link = `${location.origin}/?code=${code}`;
-      showStatus(`✅ Đã xuất bản đề <b>${code}</b>! Link cho học sinh: <a href="${link}" target="_blank">${link}</a>`, true);
+      const warnTmp = res.storage === 'temp_local' && location.hostname.includes('vercel.app')
+        ? '<br><span style="color:#d97706;">⚠️ Chưa cấu hình Supabase trên Vercel — đề này chỉ lưu tạm trong /tmp và sẽ mất khi server nghỉ!</span>'
+        : '';
+      showStatus(`✅ Đã xuất bản đề <b>${code}</b>! Link cho học sinh: <a href="${link}" target="_blank">${link}</a>${warnTmp}`, true);
       loadExams();
     }
 
