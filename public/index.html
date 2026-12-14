@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phòng Thi Online - ex_test</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+    a { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 13px; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .entry-box { max-width: 460px; margin: 48px auto; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--muted); }
+    .field input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px;
+    }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--card);
+      color: var(--text); padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-submit { background: var(--success); color: #fff; border-color: var(--success); width: 100%; }
+
+    .exam-layout { display: grid; grid-template-columns: 1fr 270px; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .exam-layout { grid-template-columns: 1fr; } }
+
+    .sidebar { position: sticky; top: 72px; }
+    .timer {
+      font-size: 26px; font-weight: 800; text-align: center;
+      color: var(--primary); padding: 10px; background: #eef2ff; border-radius: 10px; margin-bottom: 14px;
+    }
+    .timer.low { color: var(--danger); background: var(--danger-bg); }
+    .nav-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 16px; }
+    .nav-btn {
+      padding: 7px 0; font-size: 13px; border-radius: 6px; text-align: center;
+      border: 1px solid var(--border); background: #fff; cursor: pointer;
+    }
+    .nav-btn.done { background: #dbeafe; border-color: #93c5fd; color: #1e40af; font-weight: 700; }
+
+    .q-title { font-weight: 700; font-size: 14px; color: var(--primary); margin-bottom: 8px; }
+    .q-stem { font-size: 15px; line-height: 1.65; margin-bottom: 14px; white-space: pre-wrap; }
+
+    .opt-list { display: flex; flex-direction: column; gap: 8px; }
+    .opt-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    }
+    .opt-row:hover { background: #f8fafc; }
+    .opt-row.selected { background: #eef2ff; border-color: var(--primary); }
+    .opt-row.correct { background: var(--success-bg); border-color: #86efac; }
+    .opt-row.wrong { background: var(--danger-bg); border-color: #fca5a5; }
+
+    .tf-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+    }
+    .tf-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .tf-btn { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+    .tf-btn.active-true { background: var(--success); color: #fff; border-color: var(--success); }
+    .tf-btn.active-false { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    .blank-input {
+      width: 240px; max-width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 2px solid var(--border); border-radius: 8px;
+    }
+    .score-banner {
+      text-align: center; padding: 24px; background: linear-gradient(135deg, #eef2ff, #f0fdf4);
+      border: 1px solid #c7d2fe; border-radius: 12px; margin-bottom: 20px;
+    }
+    .score-big { font-size: 40px; font-weight: 800; color: var(--primary); }
+    .explain-box {
+      margin-top: 12px; padding: 10px 14px; background: #fffbeb;
+      border: 1px solid #fde68a; border-radius: 8px; font-size: 14px; line-height: 1.6;
+    }
+    .tikz-fig {
+      margin: 12px 0;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: inline-block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .tikz-fig svg { max-width: 100%; height: auto; display: block; }
+    .err-msg { color: var(--danger); font-size: 13px; margin-top: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📝 Phòng Thi Online</h1>
+    <div id="headerInfo" style="font-size:13px;color:var(--muted);"></div>
+    <a href="/admin.html">👨‍🏫 Trang Giáo viên</a>
+  </header>
+
+  <div class="container">
+    <!-- Step 1: Join Exam -->
+    <div id="joinView" class="card entry-box">
+      <h2 style="margin-top:0;font-size:19px;">Vào phòng thi</h2>
+      <div id="codeBanner" style="display:none;background:#eef2ff;color:#312e81;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:12px;"></div>
+      <div class="field" id="codeField">
+        <label>Mã đề thi</label>
+        <input type="text" id="examCode" placeholder="Ví dụ: TOAN12" style="text-transform:uppercase;" />
+      </div>
+      <div class="field">
+        <label>Mã học sinh (ID riêng chống trùng lặp)</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;" />
+          <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 10px;">🔄 Đổi ID</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Họ và tên học sinh</label>
+        <input type="text" id="studentName" placeholder="Nguyễn Văn A" />
+      </div>
+      <div class="field">
+        <label>Lớp</label>
+        <input type="text" id="studentClass" placeholder="12A1" />
+      </div>
+      <button class="btn-primary" onclick="startExam()">Bắt đầu làm bài</button>
+      <div id="joinErr" class="err-msg"></div>
+    </div>
+
+    <!-- Step 2: Taking Exam -->
+    <div id="examView" style="display:none;">
+      <div class="exam-layout">
+        <div id="questionsContainer"></div>
+        <div class="card sidebar">
+          <div id="timerBox" class="timer">00:00</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">DANH SÁCH CÂU HỎI</div>
+          <div id="navGrid" class="nav-grid"></div>
+          <button class="btn-submit" onclick="submitExam(false)">Nộp bài</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Result & Review -->
+    <div id="resultView" style="display:none;"></div>
+  </div>
+
+  <script>
+    let currentExam = null;
+    let currentStudentId = '';
+    let answers = {}; // idx -> val
+    let timerInterval = null;
+    let heartbeatInterval = null;
+    let remainingSec = 0;
+
+    function genId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let s = 'HS-';
+      for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      return s;
+    }
+
+    function initStudentId() {
+      let sid = localStorage.getItem('ex_test_student_id');
+      if (!sid) {
+        sid = genId();
+        localStorage.setItem('ex_test_student_id', sid);
+      }
+      document.getElementById('studentId').value = sid;
+    }
+
+    function regenStudentId() {
+      const sid = genId();
+      localStorage.setItem('ex_test_student_id', sid);
+      document.getElementById('studentId').value = sid;
+    }
+
+    initStudentId();
+
+    // Auto-fill ?code= from URL and hide manual code box
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) {
+      const urlCode = params.get('code').trim().toUpperCase();
+      document.getElementById('examCode').value = urlCode;
+      document.getElementById('codeField').style.display = 'none';
+      const banner = document.getElementById('codeBanner');
+      banner.style.display = 'block';
+      banner.textContent = `📌 Đề thi: ${urlCode}`;
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderStemWithFigures(stem, figures) {
+      let html = escapeHtml(stem);
+      (figures || []).forEach((figHtml, idx) => {
+        const marker = `[[FIG_${idx}]]`;
+        const wrapped = `<div class="tikz-fig">${figHtml}</div>`;
+        if (html.includes(marker)) {
+          html = html.replace(marker, wrapped);
+        } else {
+          html += wrapped;
+        }
+      });
+      return html;
+    }
+
+    function renderMath(el) {
+      if (window.renderMathInElement) {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    function countAnswered() {
+      let c = 0;
+      if (!currentExam) return 0;
+      currentExam.questions.forEach((q, idx) => {
+        const v = answers[idx];
+        if (q.qtype === 'MCQ' && v !== undefined && v !== null) c++;
+        else if (q.qtype === 'TF' && Array.isArray(v) && v.some(x => x !== null)) c++;
+        else if (q.qtype === 'BLANK' && typeof v === 'string' && v.trim().length > 0) c++;
+      });
+      return c;
+    }
+
+    async function sendHeartbeat() {
+      if (!currentExam || !currentStudentId) return;
+      try {
+        await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/heartbeat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ student_id: currentStudentId, answered_count: countAnswered() })
+        });
+      } catch (e) {}
+    }
+
+    async function startExam() {
+      const code = document.getElementById('examCode').value.trim().toUpperCase();
+      const sid = document.getElementById('studentId').value.trim().toUpperCase();
+      const name = document.getElementById('studentName').value.trim();
+      const sclass = document.getElementById('studentClass').value.trim();
+      const errEl = document.getElementById('joinErr');
+      errEl.textContent = '';
+
+      if (!code || !name) {
+        errEl.textContent = 'Vui lòng nhập đầy đủ Mã đề thi và Họ tên.';
+        return;
+      }
+
+      const jr = await fetch(`/api/exams/${encodeURIComponent(code)}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: sid, student_name: name, student_class: sclass })
+      });
+      const jdata = await jr.json().catch(() => ({}));
+      if (!jr.ok) {
+        errEl.textContent = jdata.detail || 'Không thể vào phòng thi.';
+        return;
+      }
+
+      currentStudentId = jdata.student_id;
+      localStorage.setItem('ex_test_student_id', currentStudentId);
+
+      const r = await fetch(`/api/exams/${encodeURIComponent(code)}`);
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        errEl.textContent = d.detail || 'Không tìm thấy mã đề thi.';
+        return;
+      }
+
+      currentExam = await r.json();
+      answers = {};
+      document.getElementById('joinView').style.display = 'none';
+      document.getElementById('examView').style.display = 'block';
+      document.getElementById('headerInfo').textContent = `${currentExam.title} | ${name} (${currentStudentId})`;
+
+      renderQuestions();
+      startTimer(currentExam.duration_minutes * 60);
+      heartbeatInterval = setInterval(sendHeartbeat, 10000);
+    }
+
+    function startTimer(seconds) {
+      remainingSec = seconds;
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        remainingSec--;
+        updateTimerDisplay();
+        if (remainingSec <= 0) {
+          clearInterval(timerInterval);
+          submitExam(true);
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const m = Math.floor(Math.max(0, remainingSec) / 60);
+      const s = Math.max(0, remainingSec) % 60;
+      const box = document.getElementById('timerBox');
+      box.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      if (remainingSec <= 60) box.classList.add('low');
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questionsContainer');
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+      container.innerHTML = currentExam.questions.map((q, idx) => {
+        let body = '';
+        if (q.qtype === 'MCQ') {
+          body = `<div class="opt-list">` + q.options.map((opt, oIdx) => `
+            <div class="opt-row" id="opt-${idx}-${oIdx}" onclick="selectMcq(${idx}, ${oIdx})">
+              <input type="radio" name="q-${idx}" id="rad-${idx}-${oIdx}" />
+              <div><b>${letters[oIdx] || (oIdx+1)}.</b> ${escapeHtml(opt)}</div>
+            </div>
+          `).join('') + `</div>`;
+        } else if (q.qtype === 'TF') {
+          answers[idx] = new Array(q.options.length).fill(null);
+          body = q.options.map((stmt, sIdx) => `
+            <div class="tf-row">
+              <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
+              <div class="tf-btns">
+                <button type="button" class="tf-btn" id="tf-${idx}-${sIdx}-t" onclick="selectTf(${idx}, ${sIdx}, true)">Đúng</button>
+                <button type="button" class="tf-btn" id="tf-${idx}-${sIdx}-f" onclick="selectTf(${idx}, ${sIdx}, false)">Sai</button>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          body = `<input class="blank-input" type="text" placeholder="Nhập đáp án..." oninput="setBlank(${idx}, this.value)" />`;
+        }
+
+        const typeLabel = q.qtype === 'MCQ' ? 'Phần I - Trắc nghiệm' : (q.qtype === 'TF' ? 'Phần II - Đúng/Sai' : 'Phần III - Trả lời ngắn');
+        return `<div class="card" id="qcard-${idx}">
+          <div class="q-title">Câu ${idx + 1} (${typeLabel})</div>
+          <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
+          ${body}
+        </div>`;
+      }).join('');
+
+      document.getElementById('navGrid').innerHTML = currentExam.questions.map((_, idx) => `
+        <div class="nav-btn" id="nav-${idx}" onclick="document.getElementById('qcard-${idx}').scrollIntoView({behavior:'smooth'})">${idx + 1}</div>
+      `).join('');
+
+      renderMath(container);
+    }
+
+    function selectMcq(qIdx, oIdx) {
+      answers[qIdx] = oIdx;
+      const q = currentExam.questions[qIdx];
+      q.options.forEach((_, i) => {
+        document.getElementById(`opt-${qIdx}-${i}`).classList.toggle('selected', i === oIdx);
+        document.getElementById(`rad-${qIdx}-${i}`).checked = (i === oIdx);
+      });
+      document.getElementById(`nav-${qIdx}`).classList.add('done');
+    }
+
+    function selectTf(qIdx, sIdx, val) {
+      answers[qIdx][sIdx] = val;
+      document.getElementById(`tf-${qIdx}-${sIdx}-t`).classList.toggle('active-true', val === true);
+      document.getElementById(`tf-${qIdx}-${sIdx}-f`).classList.toggle('active-false', val === false);
+      if (answers[qIdx].some(v => v !== null)) {
+        document.getElementById(`nav-${qIdx}`).classList.add('done');
+      }
+    }
+
+    function setBlank(qIdx, val) {
+      answers[qIdx] = val;
+      document.getElementById(`nav-${qIdx}`).classList.toggle('done', val.trim().length > 0);
+    }
+
+    async function submitExam(auto = false) {
+      if (!auto && !confirm('Bạn có chắc chắn muốn nộp bài?')) return;
+      clearInterval(timerInterval);
+      clearInterval(heartbeatInterval);
+
+      const payload = {
+        student_id: currentStudentId,
+        student_name: document.getElementById('studentName').value.trim(),
+        student_class: document.getElementById('studentClass').value.trim(),
+        answers: answers
+      };
+
+      const r = await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const res = await r.json();
+      if (!r.ok) {
+        alert(res.detail || 'Lỗi nộp bài.');
+        return;
+      }
+
+      document.getElementById('examView').style.display = 'none';
+      const rv = document.getElementById('resultView');
+      rv.style.display = 'block';
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const reviewHtml = res.review.map((item, idx) => {
+        const q = currentExam.questions[idx];
+        let detail = '';
+        if (q.qtype === 'MCQ') {
+          detail = q.options.map((opt, oIdx) => {
+            const isCorrect = item.correct_indices.includes(oIdx);
+            const isUser = item.user_ans === oIdx;
+            let cls = '';
+            if (isCorrect) cls = 'correct';
+            else if (isUser) cls = 'wrong';
+            return `<div class="opt-row ${cls}"><b>${letters[oIdx] || oIdx+1}.</b> ${escapeHtml(opt)} ${isCorrect ? '✅' : (isUser ? '❌' : '')}</div>`;
+          }).join('');
+        } else if (q.qtype === 'TF') {
+          detail = q.options.map((stmt, sIdx) => {
+            const expected = item.correct_indices.includes(sIdx);
+            const given = Array.isArray(item.user_ans) ? item.user_ans[sIdx] : null;
+            const ok = given === expected;
+            return `<div class="tf-row ${ok ? 'correct' : 'wrong'}" style="background:${ok ? 'var(--success-bg)' : 'var(--danger-bg)'}">
+              <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
+              <div style="font-size:13px;white-space:nowrap;">Đáp án: <b>${expected ? 'Đúng' : 'Sai'}</b> | Bạn chọn: <b>${given === null ? 'Bỏ trống' : (given ? 'Đúng' : 'Sai')}</b></div>
+            </div>`;
+          }).join('');
+        } else {
+          detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> | Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
+        }
+
+        const expHtml = item.explanation ? `<div class="explain-box"><b>Lời giải:</b><br>${escapeHtml(item.explanation)}</div>` : '';
+        return `<div class="card">
+          <div class="q-title">Câu ${idx + 1} — Điểm: ${item.earned}/${item.max}</div>
+          <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
+          <div class="opt-list">${detail}</div>
+          ${expHtml}
+        </div>`;
+      }).join('');
+
+      rv.innerHTML = `
+        <div class="score-banner">
+          <div style="font-size:14px;color:var(--muted);">KẾT QUẢ BÀI THI</div>
+          <div class="score-big">${res.score} / ${res.max_score} điểm</div>
+          <div style="margin-top:8px;font-size:14px;">
+            Phần I: <b>${res.part1_score}đ</b> &nbsp;|&nbsp;
+            Phần II: <b>${res.part2_score}đ</b> &nbsp;|&nbsp;
+            Phần III: <b>${res.part3_score}đ</b>
+          </div>
+        </div>
+        ${reviewHtml}
+      `;
+      renderMath(rv);
+    }
+  </script>
+</body>
+</html>

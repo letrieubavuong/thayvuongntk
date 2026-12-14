@@ -1,0 +1,404 @@
+"""
+FastAPI backend for the Vercel + Supabase ex_test Online Exam App.
+Works both as a Vercel Python Serverless Function (/api/index.py)
+and locally via run_local.py.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import string
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+# Ensure api/ directory is on sys.path for Vercel serverless imports
+API_DIR = Path(__file__).resolve().parent
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
+
+from ex_test_parser import parse_ex_test_with_stats
+from storage import (
+    delete_exam,
+    get_exam,
+    get_session,
+    is_supabase_enabled,
+    list_exams,
+    list_sessions,
+    list_submissions,
+    save_exam,
+    save_submission,
+    upsert_session,
+)
+
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "123456")
+
+app = FastAPI(title="ex_test Online Exam API")
+
+
+def _check_admin(password: Optional[str]) -> None:
+    if (password or "") != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Sai mật khẩu giáo viên.")
+
+
+def _gen_code(length: int = 6) -> str:
+    chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "".join(random.choice(chars) for _ in range(length))
+
+
+def _normalize_short_ans(val: str) -> str:
+    return (val or "").strip().replace(" ", "").replace(",", ".").lower()
+
+
+class ParseReq(BaseModel):
+    tex: str
+
+
+class CreateExamReq(BaseModel):
+    code: Optional[str] = None
+    title: str
+    duration_minutes: int = 45
+    show_explanation: bool = True
+    questions: List[Dict[str, Any]]
+
+
+class JoinReq(BaseModel):
+    student_id: Optional[str] = None
+    student_name: str
+    student_class: str = ""
+
+
+class HeartbeatReq(BaseModel):
+    student_id: str
+    answered_count: int = 0
+
+
+class SubmitReq(BaseModel):
+    student_id: Optional[str] = None
+    student_name: str
+    student_class: str = ""
+    answers: Dict[str, Any]  # keyed by question index (str(i))
+
+
+@app.get("/api/health")
+async def health():
+    return {
+        "ok": True,
+        "storage": "supabase" if is_supabase_enabled() else "local_json",
+    }
+
+
+@app.post("/api/admin/login")
+async def admin_login(x_admin_password: Optional[str] = Header(default=None)):
+    _check_admin(x_admin_password)
+    return {"ok": True}
+
+
+@app.post("/api/admin/parse")
+async def admin_parse(
+    req: ParseReq,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    questions, filtered_essays = parse_ex_test_with_stats(req.tex)
+    return {
+        "count": len(questions),
+        "filtered_essays": filtered_essays,
+        "questions": [asdict(q) for q in questions],
+    }
+
+
+@app.post("/api/admin/exams")
+async def admin_create_exam(
+    req: CreateExamReq,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    if not req.questions:
+        raise HTTPException(status_code=400, detail="Đề thi phải có ít nhất 1 câu hỏi.")
+
+    code = (req.code or "").strip().upper()
+    if not code:
+        code = _gen_code()
+    code = "".join(c for c in code if c.isalnum() or c in "-_")
+    if not code:
+        code = _gen_code()
+
+    exam = {
+        "code": code,
+        "title": req.title.strip() or "Đề kiểm tra",
+        "duration_minutes": max(1, int(req.duration_minutes)),
+        "show_explanation": bool(req.show_explanation),
+        "questions": req.questions,
+    }
+    saved = await save_exam(exam)
+    return {"ok": True, "exam": saved}
+
+
+@app.get("/api/admin/exams")
+async def admin_list_exams(x_admin_password: Optional[str] = Header(default=None)):
+    _check_admin(x_admin_password)
+    exams = await list_exams()
+    summary = [
+        {
+            "code": e["code"],
+            "title": e["title"],
+            "duration_minutes": e.get("duration_minutes", 45),
+            "show_explanation": e.get("show_explanation", True),
+            "question_count": len(e.get("questions", [])),
+            "created_at": e.get("created_at", ""),
+        }
+        for e in exams
+    ]
+    return {"exams": summary}
+
+
+@app.delete("/api/admin/exams/{code}")
+async def admin_delete_exam(
+    code: str,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    ok = await delete_exam(code)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đề thi.")
+    return {"ok": True}
+
+
+@app.get("/api/admin/exams/{code}/submissions")
+async def admin_get_submissions(
+    code: str,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    subs = await list_submissions(code)
+    return {"submissions": subs}
+
+
+@app.get("/api/admin/exams/{code}/monitor")
+async def admin_monitor_exam(
+    code: str,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đề thi.")
+    sessions = await list_sessions(code)
+    return {
+        "code": exam["code"],
+        "title": exam["title"],
+        "total_questions": len(exam.get("questions", [])),
+        "sessions": sessions,
+    }
+
+
+@app.get("/api/exams/{code}")
+async def student_get_exam(code: str):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
+
+    # Strip answers & explanations before sending to student browser
+    safe_questions = []
+    for idx, q in enumerate(exam.get("questions", [])):
+        safe_questions.append(
+            {
+                "idx": idx,
+                "qtype": q.get("qtype", "MCQ"),
+                "stem": q.get("stem", ""),
+                "options": q.get("options", []),
+                "figures": q.get("figures", []),
+            }
+        )
+
+    return {
+        "code": exam["code"],
+        "title": exam["title"],
+        "duration_minutes": exam.get("duration_minutes", 45),
+        "questions": safe_questions,
+    }
+
+
+@app.post("/api/exams/{code}/join")
+async def student_join_exam(code: str, req: JoinReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
+    if not req.student_name.strip():
+        raise HTTPException(status_code=400, detail="Vui lòng nhập họ và tên.")
+
+    sid = (req.student_id or "").strip().upper()
+    if not sid:
+        sid = "HS-" + _gen_code(6)
+
+    existing = await get_session(exam["code"], sid)
+    if existing and existing.get("status") == "submitted":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Mã học sinh {sid} đã nộp bài cho đề thi này rồi (Điểm: {existing.get('score')}/{existing.get('max_score')}).",
+        )
+
+    await upsert_session(
+        {
+            "exam_code": exam["code"],
+            "student_id": sid,
+            "student_name": req.student_name.strip(),
+            "student_class": req.student_class.strip(),
+            "status": "doing",
+            "answered_count": existing.get("answered_count", 0) if existing else 0,
+            "total_questions": len(exam.get("questions", [])),
+        }
+    )
+
+    return {"ok": True, "student_id": sid}
+
+
+@app.post("/api/exams/{code}/heartbeat")
+async def student_heartbeat(code: str, req: HeartbeatReq):
+    sid = req.student_id.strip().upper()
+    if not sid:
+        return {"ok": False}
+    existing = await get_session(code, sid)
+    if not existing or existing.get("status") == "submitted":
+        return {"ok": False}
+    await upsert_session(
+        {
+            "exam_code": code,
+            "student_id": sid,
+            "student_name": existing.get("student_name", ""),
+            "student_class": existing.get("student_class", ""),
+            "status": "doing",
+            "answered_count": max(0, int(req.answered_count)),
+            "total_questions": existing.get("total_questions", 0),
+        }
+    )
+    return {"ok": True}
+
+
+@app.post("/api/exams/{code}/submit")
+async def student_submit_exam(code: str, req: SubmitReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
+
+    if not req.student_name.strip():
+        raise HTTPException(status_code=400, detail="Vui lòng nhập họ và tên.")
+
+    sid = (req.student_id or "").strip().upper() or ("HS-" + _gen_code(6))
+    existing = await get_session(exam["code"], sid)
+    if existing and existing.get("status") == "submitted":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Mã học sinh {sid} đã nộp bài cho đề thi này rồi.",
+        )
+
+    questions = exam.get("questions", [])
+    part1_score = 0.0
+    part2_score = 0.0
+    part3_score = 0.0
+    max_score = 0.0
+    review: List[Dict[str, Any]] = []
+
+    tf_points_table = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}
+
+    for idx, q in enumerate(questions):
+        qtype = q.get("qtype", "MCQ")
+        user_ans = req.answers.get(str(idx))
+        earned = 0.0
+        q_max = 0.0
+        is_correct = False
+
+        if qtype == "MCQ":
+            q_max = 0.25
+            correct_list = q.get("correct_indices", [])
+            if user_ans is not None and int(user_ans) in correct_list:
+                earned = 0.25
+                is_correct = True
+            part1_score += earned
+
+        elif qtype == "TF":
+            q_max = 1.0
+            correct_set = set(q.get("correct_indices", []))
+            num_opts = len(q.get("options", [])) or 4
+            # user_ans expected as list of booleans/nulls of length num_opts
+            matched = 0
+            if isinstance(user_ans, list):
+                for s_idx in range(num_opts):
+                    if s_idx < len(user_ans) and user_ans[s_idx] is not None:
+                        expected_bool = s_idx in correct_set
+                        if bool(user_ans[s_idx]) == expected_bool:
+                            matched += 1
+            earned = tf_points_table.get(matched, 1.0 if matched >= 4 else 0.0)
+            is_correct = matched == num_opts
+            part2_score += earned
+
+        else:
+            # BLANK
+            q_max = 0.5
+            expected_ans = _normalize_short_ans(q.get("short_answer", ""))
+            given_ans = _normalize_short_ans(str(user_ans or ""))
+            if expected_ans and given_ans == expected_ans:
+                earned = 0.5
+                is_correct = True
+            part3_score += earned
+
+        max_score += q_max
+        item_review: Dict[str, Any] = {
+            "idx": idx,
+            "qtype": qtype,
+            "earned": round(earned, 2),
+            "max": q_max,
+            "is_correct": is_correct,
+            "user_ans": user_ans,
+            "correct_indices": q.get("correct_indices", []),
+            "short_answer": q.get("short_answer", ""),
+        }
+        if exam.get("show_explanation", True):
+            item_review["explanation"] = q.get("explanation", "")
+        review.append(item_review)
+
+    total_score = round(part1_score + part2_score + part3_score, 2)
+    max_score = round(max_score, 2)
+
+    sub_record = {
+        "exam_code": exam["code"],
+        "student_id": sid,
+        "student_name": req.student_name.strip(),
+        "student_class": req.student_class.strip(),
+        "score": total_score,
+        "max_score": max_score,
+        "part1_score": round(part1_score, 2),
+        "part2_score": round(part2_score, 2),
+        "part3_score": round(part3_score, 2),
+        "answers": req.answers,
+    }
+    await save_submission(sub_record)
+    await upsert_session(
+        {
+            "exam_code": exam["code"],
+            "student_id": sid,
+            "student_name": req.student_name.strip(),
+            "student_class": req.student_class.strip(),
+            "status": "submitted",
+            "answered_count": len(questions),
+            "total_questions": len(questions),
+            "score": total_score,
+            "max_score": max_score,
+        }
+    )
+
+    return {
+        "ok": True,
+        "score": total_score,
+        "max_score": max_score,
+        "part1_score": round(part1_score, 2),
+        "part2_score": round(part2_score, 2),
+        "part3_score": round(part3_score, 2),
+        "review": review,
+    }

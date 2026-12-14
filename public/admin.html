@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giáo viên - Quản lý Đề thi ex_test</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 12px 24px; display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+    a { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 13px; }
+    .container { max-width: 1360px; margin: 20px auto; padding: 0 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .login-box { max-width: 400px; margin: 60px auto; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field input, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+    }
+    textarea { min-height: 260px; font-family: Consolas, monospace; resize: vertical; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .q-preview { max-height: 600px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #fff; }
+    .q-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; background: #fff; }
+    .q-item:last-child { margin-bottom: 0; }
+    .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    @media (max-width: 640px) { .q-opts { grid-template-columns: 1fr; } }
+    .q-opt { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+    .q-opt.ok { background: #f0fdf4; border-color: #86efac; font-weight: 600; color: #15803d; }
+    .sampler-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-top: 12px; display: none;
+    }
+    .status { padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; display: none; }
+    .status.show { display: block; }
+    .status.ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .status.err { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>👨‍🏫 Quản lý Đề thi Online (ex_test)</h1>
+    <a href="/">📝 Sang trang Học sinh</a>
+  </header>
+
+  <div class="container">
+    <!-- Admin Login -->
+    <div id="loginBox" class="card login-box">
+      <h2 style="margin-top:0;font-size:18px;">Đăng nhập Giáo viên</h2>
+      <div class="field">
+        <label>Mật khẩu giáo viên (mặc định: 123456)</label>
+        <input type="password" id="adminPass" value="123456" />
+      </div>
+      <button class="btn-primary" style="width:100%;" onclick="login()">Đăng nhập</button>
+      <div id="loginErr" style="color:var(--danger);font-size:13px;margin-top:8px;"></div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashView" style="display:none;">
+      <div class="grid-2">
+        <!-- Create Exam -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <b>Tạo đề thi mới từ ex_test</b>
+            <button onclick="loadSample()">✨ Nạp mẫu thử</button>
+          </div>
+
+          <div class="field">
+            <label>Chọn file .tex (hoặc dán code vào ô dưới)</label>
+            <input type="file" accept=".tex,.txt" onchange="readTexFile(this.files[0])" />
+          </div>
+          <textarea id="texInput" placeholder="Dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
+
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px;">
+            <div class="field">
+              <label>Tên đề thi</label>
+              <input type="text" id="examTitle" value="Đề kiểm tra Toán 12" />
+            </div>
+            <div class="field">
+              <label>Mã đề (để trống tự sinh)</label>
+              <input type="text" id="examCode" placeholder="TOAN12" style="text-transform:uppercase;" />
+            </div>
+            <div class="field">
+              <label>Thời gian (phút)</label>
+              <input type="number" id="examDuration" value="45" min="1" />
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;">
+            <input type="checkbox" id="showExplain" checked style="width:auto;" />
+            <label for="showExplain" style="margin:0;cursor:pointer;">Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp bài</label>
+          </div>
+
+          <div id="createStatus" class="status"></div>
+
+          <div style="display:flex;gap:10px;">
+            <button class="btn-primary" onclick="parsePreview()">🔍 1. Phân tích file .tex</button>
+            <button class="btn-success" onclick="publishExam()">🚀 2. Xuất bản đề thi</button>
+          </div>
+
+          <!-- Sampler Box -->
+          <div id="samplerBox" class="sampler-box">
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px;">
+              🎯 Chọn số lượng câu cho đề thi
+              <span id="bankCounts" style="font-weight:400;color:var(--muted);margin-left:6px;"></span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+              <div class="field" style="margin:0;">
+                <label>Trắc nghiệm (MCQ)</label>
+                <input type="number" id="cntMcq" min="0" value="0" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Đúng / Sai (TF)</label>
+                <input type="number" id="cntTf" min="0" value="0" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Trả lời ngắn</label>
+                <input type="number" id="cntBlank" min="0" value="0" />
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="shufflePick" checked style="width:auto;" /> Trộn ngẫu nhiên
+              </label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" onclick="resetExcluded()" id="btnResetExcl" style="display:none;">♻️ Khôi phục (<span id="exclCount">0</span> đã loại)</button>
+                <button type="button" onclick="pickAll()">📋 Lấy tất cả</button>
+                <button type="button" class="btn-primary" onclick="applySample()">🎲 Tạo đề con & Xem trước</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exam List & Submissions -->
+        <div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <b>Danh sách đề thi đã tạo</b>
+              <button onclick="loadExams()">🔄 Làm mới</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã đề</th>
+                  <th>Tên đề</th>
+                  <th>Số câu</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="examTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card" id="monitorCard" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div>
+                <b>👁️ Theo dõi trực tiếp: <span id="monCode"></span></b>
+                <span id="monSummary" style="font-size:12px;color:var(--muted);margin-left:8px;"></span>
+              </div>
+              <button onclick="stopMonitor()">Đóng</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã HS</th>
+                  <th>Họ tên</th>
+                  <th>Lớp</th>
+                  <th>Tiến độ</th>
+                  <th>Trạng thái</th>
+                  <th>Điểm</th>
+                </tr>
+              </thead>
+              <tbody id="monTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card" id="subsCard" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <b>Bảng điểm đề: <span id="subsCode"></span></b>
+              <button onclick="exportCsv()">📥 Tải CSV</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Họ tên</th>
+                  <th>Lớp</th>
+                  <th>P1</th>
+                  <th>P2</th>
+                  <th>P3</th>
+                  <th>Tổng điểm</th>
+                </tr>
+              </thead>
+              <tbody id="subsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Exam Preview Card -->
+      <div class="card" id="previewCard" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <b>👁️ Xem trước đề thi sẽ xuất bản (<span id="previewCount">0</span> câu)</b>
+          <span style="font-size:12px;color:var(--muted);">Hiển thị đầy đủ công thức KaTeX, hình TikZ và đáp án đúng</span>
+        </div>
+        <div id="previewArea" class="q-preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminPass = '';
+    let allParsedQuestions = [];
+    let selectedQuestions = [];
+    let excludedUids = new Set();
+    let currentSubs = [];
+    let currentSubsCode = '';
+
+    function escapeHtml(s) {
+      return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function login() {
+      const pw = document.getElementById('adminPass').value;
+      const r = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'x-admin-password': pw }
+      });
+      if (!r.ok) {
+        document.getElementById('loginErr').textContent = 'Sai mật khẩu giáo viên.';
+        return;
+      }
+      adminPass = pw;
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('dashView').style.display = 'block';
+      loadExams();
+    }
+
+    function loadSample() {
+      document.getElementById('texInput').value = `\\begin{ex}
+Tìm đạo hàm của hàm số $y = x^3 - 3x + 1$.
+\\choice
+{\\True $y' = 3x^2 - 3$}
+{$y' = 3x^2 + 3$}
+{$y' = x^2 - 3$}
+{$y' = 3x^2 - 3x$}
+\\loigiai{Ta có $y' = 3x^2 - 3$.}
+\\end{ex}
+
+\\begin{ex}
+Cho hàm số $y = \\frac{2x+1}{x-1}$. Xét tính đúng sai của các mệnh đề sau:
+\\choiceTF
+{\\True Tập xác định là $\\mathbb{R} \\setminus \\{1\\}$.}
+{\\True Tiệm cận ngang là $y = 2$.}
+{Hàm số đồng biến trên $\\mathbb{R}$.}
+{\\True Tâm đối xứng là $I(1;2)$.}
+\\end{ex}
+
+\\begin{ex}
+Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng bao nhiêu?
+\\shortans{2}
+\\end{ex}`;
+      parsePreview();
+    }
+
+    async function readTexFile(file) {
+      if (!file) return;
+      document.getElementById('texInput').value = await file.text();
+      document.getElementById('examTitle').value = file.name.replace(/\.[^.]+$/, '');
+      parsePreview();
+    }
+
+    function showStatus(msg, ok = true) {
+      const el = document.getElementById('createStatus');
+      el.className = `status show ${ok ? 'ok' : 'err'}`;
+      el.innerHTML = msg;
+    }
+
+    async function parsePreview() {
+      const tex = document.getElementById('texInput').value;
+      if (!tex.trim()) {
+        showStatus('Vui lòng chọn file .tex hoặc dán mã LaTeX trước.', false);
+        return;
+      }
+      showStatus('Đang phân tích đề và biên dịch hình TikZ (có thể mất vài giây nếu nhiều hình)...', true);
+      const r = await fetch('/api/admin/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPass },
+        body: JSON.stringify({ tex })
+      });
+      const data = await r.json();
+      allParsedQuestions = (data.questions || []).map((q, idx) => ({ ...q, _uid: idx }));
+      excludedUids = new Set();
+      updateExclBtn();
+
+      const mcqs = allParsedQuestions.filter(q => q.qtype === 'MCQ');
+      const tfs = allParsedQuestions.filter(q => q.qtype === 'TF');
+      const blanks = allParsedQuestions.filter(q => q.qtype === 'BLANK');
+
+      document.getElementById('samplerBox').style.display = 'block';
+      document.getElementById('bankCounts').textContent = `(Kho: ${mcqs.length} TN | ${tfs.length} Đ/S | ${blanks.length} TLN)`;
+
+      const cMcq = document.getElementById('cntMcq');
+      const cTf = document.getElementById('cntTf');
+      const cBlank = document.getElementById('cntBlank');
+      cMcq.max = mcqs.length; cMcq.value = Math.min(18, mcqs.length);
+      cTf.max = tfs.length; cTf.value = Math.min(4, tfs.length);
+      cBlank.max = blanks.length; cBlank.value = Math.min(6, blanks.length);
+
+      const essayNote = data.filtered_essays > 0 ? ` (đã tự động lọc bỏ <b>${data.filtered_essays}</b> câu tự luận)` : '';
+      showStatus(`Đã phân tích <b>${allParsedQuestions.length}</b> câu${essayNote}. Hãy chọn số câu bên dưới hoặc xem trước đề thi ở khung dưới.`, true);
+
+      applySample();
+    }
+
+    function pickSubset(arr, count, shuffle) {
+      const copy = [...arr];
+      if (shuffle) {
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+      }
+      return copy.slice(0, Math.max(0, count));
+    }
+
+    function updateExclBtn() {
+      const btn = document.getElementById('btnResetExcl');
+      const cnt = document.getElementById('exclCount');
+      cnt.textContent = excludedUids.size;
+      btn.style.display = excludedUids.size > 0 ? 'inline-block' : 'none';
+    }
+
+    function resetExcluded() {
+      excludedUids.clear();
+      updateExclBtn();
+      applySample();
+    }
+
+    function pickAll() {
+      excludedUids.clear();
+      updateExclBtn();
+      const mcqs = allParsedQuestions.filter(q => q.qtype === 'MCQ');
+      const tfs = allParsedQuestions.filter(q => q.qtype === 'TF');
+      const blanks = allParsedQuestions.filter(q => q.qtype === 'BLANK');
+      document.getElementById('cntMcq').value = mcqs.length;
+      document.getElementById('cntTf').value = tfs.length;
+      document.getElementById('cntBlank').value = blanks.length;
+      document.getElementById('shufflePick').checked = false;
+      applySample();
+    }
+
+    function applySample() {
+      const shuffle = document.getElementById('shufflePick').checked;
+      const nMcq = parseInt(document.getElementById('cntMcq').value || '0', 10);
+      const nTf = parseInt(document.getElementById('cntTf').value || '0', 10);
+      const nBlank = parseInt(document.getElementById('cntBlank').value || '0', 10);
+
+      const avail = allParsedQuestions.filter(q => !excludedUids.has(q._uid));
+      const mcqs = pickSubset(avail.filter(q => q.qtype === 'MCQ'), nMcq, shuffle);
+      const tfs = pickSubset(avail.filter(q => q.qtype === 'TF'), nTf, shuffle);
+      const blanks = pickSubset(avail.filter(q => q.qtype === 'BLANK'), nBlank, shuffle);
+
+      selectedQuestions = [...mcqs, ...tfs, ...blanks];
+      renderFullPreview();
+    }
+
+    function removeSelected(idx) {
+      const removed = selectedQuestions[idx];
+      if (!removed) return;
+      excludedUids.add(removed._uid);
+      updateExclBtn();
+
+      const usedUids = new Set(selectedQuestions.map(q => q._uid));
+      const spares = allParsedQuestions.filter(
+        q => q.qtype === removed.qtype && !excludedUids.has(q._uid) && !usedUids.has(q._uid)
+      );
+
+      if (spares.length > 0) {
+        const shuffle = document.getElementById('shufflePick').checked;
+        const pick = shuffle ? spares[Math.floor(Math.random() * spares.length)] : spares[0];
+        selectedQuestions[idx] = pick;
+        showStatus(`Đã bỏ câu vừa chọn và tự động lấy 1 câu <b>${removed.qtype}</b> khác thay thế để giữ đúng cấu trúc đề (còn ${spares.length - 1} câu dự phòng).`, true);
+      } else {
+        selectedQuestions.splice(idx, 1);
+        showStatus(`Đã bỏ câu vừa chọn. Kho đề đã hết câu <b>${removed.qtype}</b> dự phòng để thay thế.`, false);
+      }
+      renderFullPreview();
+    }
+
+    function renderFullPreview() {
+      const card = document.getElementById('previewCard');
+      const area = document.getElementById('previewArea');
+      document.getElementById('previewCount').textContent = selectedQuestions.length;
+      card.style.display = 'block';
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const typeNames = { MCQ: 'Phần I - Trắc nghiệm', TF: 'Phần II - Đúng/Sai', BLANK: 'Phần III - Trả lời ngắn' };
+
+      area.innerHTML = selectedQuestions.map((q, i) => {
+        let stemHtml = escapeHtml(q.stem);
+        (q.figures || []).forEach((fig, fIdx) => {
+          const marker = `[[FIG_${fIdx}]]`;
+          const wrapped = `<div style="margin:8px 0;padding:6px;border:1px solid #e2e8f0;border-radius:6px;display:inline-block;background:#fff;">${fig}</div>`;
+          stemHtml = stemHtml.includes(marker) ? stemHtml.replace(marker, wrapped) : (stemHtml + wrapped);
+        });
+
+        let ansHtml = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ansHtml = '<div class="q-opts">' + (q.options || []).map((opt, oIdx) => {
+            const ok = (q.correct_indices || []).includes(oIdx);
+            const prefix = q.qtype === 'TF' ? String.fromCharCode(97 + oIdx) + ')' : (letters[oIdx] || oIdx + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${prefix}</b> ${escapeHtml(opt)} ${ok ? '✓' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ansHtml = `<div style="margin-top:6px;color:#15803d;">Đáp án: <b>${escapeHtml(q.short_answer)}</b></div>`;
+        }
+
+        return `<div class="q-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <b style="color:var(--primary);">Câu ${i + 1} (${typeNames[q.qtype] || q.qtype})</b>
+            <button class="btn-danger" style="padding:3px 8px;font-size:12px;" onclick="removeSelected(${i})">🔄 Bỏ & Đổi câu khác</button>
+          </div>
+          <div style="white-space:pre-wrap;line-height:1.55;">${stemHtml}</div>
+          ${ansHtml}
+        </div>`;
+      }).join('') || '<div style="color:var(--muted);text-align:center;padding:24px;">Không có câu hỏi nào được chọn.</div>';
+
+      if (window.renderMathInElement) {
+        renderMathInElement(area, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+    }
+
+    async function publishExam() {
+      if (selectedQuestions.length === 0) await parsePreview();
+      if (selectedQuestions.length === 0) {
+        showStatus('Chưa có câu hỏi nào để xuất bản.', false);
+        return;
+      }
+      const payload = {
+        code: document.getElementById('examCode').value.trim(),
+        title: document.getElementById('examTitle').value.trim(),
+        duration_minutes: parseInt(document.getElementById('examDuration').value || '45', 10),
+        show_explanation: document.getElementById('showExplain').checked,
+        questions: selectedQuestions
+      };
+      const r = await fetch('/api/admin/exams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPass },
+        body: JSON.stringify(payload)
+      });
+      const res = await r.json();
+      if (!r.ok) {
+        showStatus(res.detail || 'Lỗi tạo đề thi.', false);
+        return;
+      }
+      const code = res.exam.code;
+      const link = `${location.origin}/?code=${code}`;
+      showStatus(`✅ Đã xuất bản đề <b>${code}</b>! Link cho học sinh: <a href="${link}" target="_blank">${link}</a>`, true);
+      loadExams();
+    }
+
+    async function loadExams() {
+      const r = await fetch('/api/admin/exams', { headers: { 'x-admin-password': adminPass } });
+      const data = await r.json();
+      const tbody = document.getElementById('examTableBody');
+      tbody.innerHTML = (data.exams || []).map(e => `
+        <tr>
+          <td><b>${escapeHtml(e.code)}</b></td>
+          <td>${escapeHtml(e.title)}</td>
+          <td>${e.question_count}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button onclick="copyLink('${e.code}')">🔗 Copy link</button>
+            <button onclick="startMonitor('${e.code}')">👁️ Theo dõi</button>
+            <button onclick="viewSubs('${e.code}')">📊 Điểm</button>
+            <button class="btn-danger" onclick="delExam('${e.code}')">Xóa</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" style="color:var(--muted);">Chưa có đề nào.</td></tr>';
+    }
+
+    function copyLink(code) {
+      const link = `${location.origin}/?code=${code}`;
+      navigator.clipboard.writeText(link);
+      alert('Đã copy link phòng thi: ' + link);
+    }
+
+    async function delExam(code) {
+      if (!confirm(`Xóa đề ${code}?`)) return;
+      await fetch(`/api/admin/exams/${encodeURIComponent(code)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-password': adminPass }
+      });
+      loadExams();
+    }
+
+    async function viewSubs(code) {
+      currentSubsCode = code;
+      const r = await fetch(`/api/admin/exams/${encodeURIComponent(code)}/submissions`, {
+        headers: { 'x-admin-password': adminPass }
+      });
+      const data = await r.json();
+      currentSubs = data.submissions || [];
+      document.getElementById('subsCard').style.display = 'block';
+      document.getElementById('subsCode').textContent = code;
+      document.getElementById('subsTableBody').innerHTML = currentSubs.map(s => `
+        <tr>
+          <td>${escapeHtml(s.student_name)}</td>
+          <td>${escapeHtml(s.student_class)}</td>
+          <td>${s.part1_score}</td>
+          <td>${s.part2_score}</td>
+          <td>${s.part3_score}</td>
+          <td><b>${s.score}/${s.max_score}</b></td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào nộp bài.</td></tr>';
+    }
+
+    let monitorTimer = null;
+    let monitorCode = '';
+
+    function startMonitor(code) {
+      stopMonitor();
+      monitorCode = code;
+      document.getElementById('monitorCard').style.display = 'block';
+      document.getElementById('monCode').textContent = code;
+      fetchMonitor();
+      monitorTimer = setInterval(fetchMonitor, 5000);
+    }
+
+    function stopMonitor() {
+      if (monitorTimer) clearInterval(monitorTimer);
+      monitorTimer = null;
+      document.getElementById('monitorCard').style.display = 'none';
+    }
+
+    async function fetchMonitor() {
+      if (!monitorCode) return;
+      const r = await fetch(`/api/admin/exams/${encodeURIComponent(monitorCode)}/monitor`, {
+        headers: { 'x-admin-password': adminPass }
+      });
+      if (!r.ok) return;
+      const data = await r.json();
+      const sessions = data.sessions || [];
+      const doing = sessions.filter(s => s.status === 'doing').length;
+      const done = sessions.filter(s => s.status === 'submitted').length;
+      document.getElementById('monSummary').textContent = `(Đang làm: ${doing} | Đã nộp: ${done} | Tự cập nhật mỗi 5s)`;
+      document.getElementById('monTableBody').innerHTML = sessions.map(s => {
+        const badge = s.status === 'submitted'
+          ? '<span style="color:#15803d;font-weight:700;">✅ Đã nộp</span>'
+          : '<span style="color:#d97706;font-weight:700;">🟢 Đang làm</span>';
+        const scoreStr = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
+        return `<tr>
+          <td><b>${escapeHtml(s.student_id)}</b></td>
+          <td>${escapeHtml(s.student_name)}</td>
+          <td>${escapeHtml(s.student_class)}</td>
+          <td>${s.answered_count || 0}/${data.total_questions || 0} câu</td>
+          <td>${badge}</td>
+          <td><b>${scoreStr}</b></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+    }
+
+    function exportCsv() {
+      const rows = [['Ma HS', 'Ho ten', 'Lop', 'Phan 1', 'Phan 2', 'Phan 3', 'Tong diem', 'Thang diem']];
+      currentSubs.forEach(s => {
+        rows.push([s.student_id || '', s.student_name, s.student_class, s.part1_score, s.part2_score, s.part3_score, s.score, s.max_score]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `bang_diem_${currentSubsCode}.csv`;
+      a.click();
+    }
+  </script>
+</body>
+</html>
