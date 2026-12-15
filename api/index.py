@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, unquote, urlencode
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
+import httpx
 
 # Ensure api/ directory is on sys.path for Vercel serverless imports
 API_DIR = Path(__file__).resolve().parent
@@ -26,6 +27,9 @@ if str(API_DIR) not in sys.path:
 
 from ex_test_parser import parse_ex_test_with_stats
 from storage import (
+    SUPABASE_KEY,
+    SUPABASE_URL,
+    _supa_headers,
     delete_exam,
     get_exam,
     get_session,
@@ -89,10 +93,46 @@ class SubmitReq(BaseModel):
 
 @app.get("/api/health")
 async def health():
-    return {
+    info: Dict[str, Any] = {
         "ok": True,
         "storage": "supabase" if is_supabase_enabled() else "local_json",
     }
+    if is_supabase_enabled():
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r1 = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/exams",
+                    headers=_supa_headers(),
+                    params={"select": "code", "limit": "1"},
+                )
+                r2 = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/exam_sessions",
+                    headers=_supa_headers(),
+                    params={"select": "student_id", "limit": "1"},
+                )
+                r3 = await client.get(
+                    f"{SUPABASE_URL}/rest/v1/submissions",
+                    headers=_supa_headers(),
+                    params={"select": "id,student_id", "limit": "1"},
+                )
+                info["tables"] = {
+                    "exams": r1.status_code,
+                    "exam_sessions": r2.status_code,
+                    "submissions": r3.status_code,
+                }
+                if r1.status_code >= 400:
+                    info["ok"] = False
+                    info["error"] = f"exams HTTP {r1.status_code}: {r1.text[:200]}"
+                elif r2.status_code >= 400:
+                    info["ok"] = False
+                    info["error"] = f"exam_sessions HTTP {r2.status_code}: {r2.text[:200]}"
+                elif r3.status_code >= 400:
+                    info["ok"] = False
+                    info["error"] = f"submissions HTTP {r3.status_code}: {r3.text[:200]}"
+        except Exception as e:
+            info["ok"] = False
+            info["error"] = str(e)
+    return info
 
 
 @app.post("/api/admin/login")
@@ -205,7 +245,15 @@ async def admin_monitor_exam(
 
 @app.get("/api/exams/{code}")
 async def student_get_exam(code: str):
-    exam = await get_exam(code)
+    try:
+        exam = await get_exam(code)
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Lỗi Supabase ({e.response.status_code}): {e.response.text[:200]}",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi đọc đề thi: {e}")
     if not exam:
         raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
 
@@ -232,7 +280,15 @@ async def student_get_exam(code: str):
 
 @app.post("/api/exams/{code}/join")
 async def student_join_exam(code: str, req: JoinReq):
-    exam = await get_exam(code)
+    try:
+        exam = await get_exam(code)
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Lỗi Supabase ({e.response.status_code}): {e.response.text[:200]}",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi kết nối dữ liệu: {e}")
     if not exam:
         raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
     if not req.student_name.strip():
@@ -288,7 +344,15 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
 
 @app.post("/api/exams/{code}/submit")
 async def student_submit_exam(code: str, req: SubmitReq):
-    exam = await get_exam(code)
+    try:
+        exam = await get_exam(code)
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Lỗi Supabase ({e.response.status_code}): {e.response.text[:200]}",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi kết nối dữ liệu: {e}")
     if not exam:
         raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
 
@@ -383,20 +447,28 @@ async def student_submit_exam(code: str, req: SubmitReq):
         "part3_score": round(part3_score, 2),
         "answers": req.answers,
     }
-    await save_submission(sub_record)
-    await upsert_session(
-        {
-            "exam_code": exam["code"],
-            "student_id": sid,
-            "student_name": req.student_name.strip(),
-            "student_class": req.student_class.strip(),
-            "status": "submitted",
-            "answered_count": len(questions),
-            "total_questions": len(questions),
-            "score": total_score,
-            "max_score": max_score,
-        }
-    )
+    try:
+        await save_submission(sub_record)
+        await upsert_session(
+            {
+                "exam_code": exam["code"],
+                "student_id": sid,
+                "student_name": req.student_name.strip(),
+                "student_class": req.student_class.strip(),
+                "status": "submitted",
+                "answered_count": len(questions),
+                "total_questions": len(questions),
+                "score": total_score,
+                "max_score": max_score,
+            }
+        )
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Lỗi lưu bài làm lên Supabase ({e.response.status_code}): {e.response.text[:200]}",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi lưu bài làm: {e}")
 
     return {
         "ok": True,

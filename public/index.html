@@ -427,9 +427,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const res = await r.json();
+      const rText = await r.text();
+      let res = {};
+      try { res = JSON.parse(rText); } catch (e) {}
       if (!r.ok) {
-        alert(res.detail || 'Lỗi nộp bài.');
+        alert(res.detail || rText || `Lỗi nộp bài (HTTP ${r.status}).`);
         return;
       }
 

@@ -41,3 +41,6 @@ create table if not exists submissions (
 
 create index if not exists idx_submissions_exam_code on submissions(exam_code);
 create index if not exists idx_sessions_exam_code on exam_sessions(exam_code);
+
+-- Đảm bảo bảng submissions có cột student_id nếu đã tạo từ phiên bản cũ
+alter table submissions add column if not exists student_id text not null default '';
