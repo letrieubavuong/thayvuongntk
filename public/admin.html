@@ -191,7 +191,6 @@
             <label>Chọn file .tex hoặc file .json đã biên dịch TikZ</label>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input type="file" accept=".tex,.txt,.json" onchange="readTexOrJsonFile(this.files[0])" style="flex:1;" />
-              <button type="button" id="btnExportJson" onclick="exportParsedJson()" style="display:none;">📥 Tải .json (có hình TikZ)</button>
             </div>
           </div>
           <textarea id="texInput" placeholder="Dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
@@ -220,6 +219,7 @@
 
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn-primary" onclick="parsePreview()">🔍 1. Phân tích file .tex</button>
+            <button type="button" id="btnExportJson" onclick="exportParsedJson()">📥 Tải .json (có hình TikZ)</button>
             <button class="btn-success" onclick="publishExam()">🚀 2. Xuất bản đề thi</button>
           </div>
 
@@ -422,7 +422,10 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
     }
 
     function exportParsedJson() {
-      if (!allParsedQuestions.length) return;
+      if (!allParsedQuestions.length) {
+        showStatus('Chưa có câu hỏi nào! Hãy chọn file .tex và bấm "🔍 1. Phân tích file .tex" trước khi tải .json.', false);
+        return;
+      }
       const title = document.getElementById('examTitle').value.trim() || 'bo_de_ex_test';
       const blob = new Blob([JSON.stringify({ title, questions: allParsedQuestions }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
