@@ -387,28 +387,28 @@
   <div class="container">
     <!-- Step 1: Join Exam -->
     <div id="joinView" class="card entry-box">
-      <h2 class="entry-title">Vào phòng thi</h2>
+      <h2 class="entry-title">🧑‍🎓 Vào phòng thi</h2>
       <p class="entry-desc">Nhập thông tin học sinh để bắt đầu làm bài. Mỗi học sinh có mã ID riêng để tránh trùng lặp.</p>
 
       <div id="codeBanner" style="display:none;background:#eef2ff;color:#312e81;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;margin-bottom:14px;border:1px solid #c7d2fe;"></div>
 
       <div class="field" id="codeField">
-        <label>Mã đề thi</label>
+        <label>🎫 Mã đề thi</label>
         <input type="text" id="examCode" placeholder="Ví dụ: TOAN12" style="text-transform:uppercase;" />
       </div>
       <div class="field">
-        <label>Mã học sinh (ID riêng)</label>
+        <label>🆔 Mã học sinh (ID riêng)</label>
         <div style="display:flex;gap:8px;">
           <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;background:#f8fafc;" />
           <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 12px;">🔄 Đổi ID</button>
         </div>
       </div>
       <div class="field">
-        <label>Họ và tên học sinh</label>
+        <label>👤 Họ và tên học sinh</label>
         <input type="text" id="studentName" placeholder="Ví dụ: Nguyễn Văn An" />
       </div>
       <div class="field">
-        <label>Lớp</label>
+        <label>🏫 Lớp</label>
         <input type="text" id="studentClass" placeholder="Ví dụ: 12A1" />
       </div>
       <button class="btn-primary" onclick="startExam()">🚀 Bắt đầu làm bài</button>
@@ -420,15 +420,15 @@
       <div class="exam-layout">
         <div id="questionsContainer"></div>
         <div class="card sidebar">
-          <div id="timerBox" class="timer">00:00</div>
+          <div id="timerBox" class="timer">⏱️ 00:00</div>
           <div class="progress-wrap">
             <div class="progress-label">
-              <span>Tiến độ làm bài</span>
+              <span>📊 Tiến độ làm bài</span>
               <span id="progressText">0/0</span>
             </div>
             <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
           </div>
-          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">DANH SÁCH CÂU HỎI</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">📝 DANH SÁCH CÂU HỎI</div>
           <div id="navGrid" class="nav-grid"></div>
           <button class="btn-submit" onclick="submitExam(false)">✅ Nộp bài thi</button>
         </div>
