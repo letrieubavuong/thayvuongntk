@@ -98,6 +98,13 @@ async def health():
         "storage": "supabase" if is_supabase_enabled() else "local_json",
     }
     if is_supabase_enabled():
+        from urllib.parse import urlparse
+        parsed_u = urlparse(SUPABASE_URL)
+        info["url_check"] = {
+            "scheme": parsed_u.scheme,
+            "has_dot": "." in (parsed_u.netloc or ""),
+            "ends_supabase": (parsed_u.netloc or "").endswith(".supabase.co"),
+        }
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 r1 = await client.get(
