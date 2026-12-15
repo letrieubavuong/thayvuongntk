@@ -415,12 +415,12 @@ async def student_submit_exam(code: str, req: SubmitReq):
             part2_score += earned
 
         else:
-            # BLANK
-            q_max = 0.5
+            # BLANK (0.25 raw points per correct answer)
+            q_max = 0.25
             expected_ans = _normalize_short_ans(q.get("short_answer", ""))
             given_ans = _normalize_short_ans(str(user_ans or ""))
             if expected_ans and given_ans == expected_ans:
-                earned = 0.5
+                earned = 0.25
                 is_correct = True
             part3_score += earned
 
@@ -439,8 +439,16 @@ async def student_submit_exam(code: str, req: SubmitReq):
             item_review["explanation"] = q.get("explanation", "")
         review.append(item_review)
 
-    total_score = round(part1_score + part2_score + part3_score, 2)
-    max_score = round(max_score, 2)
+    raw_max = max_score
+    scale = (10.0 / raw_max) if raw_max > 0 else 1.0
+    total_score = round((part1_score + part2_score + part3_score) * scale, 2)
+    max_score = 10.0 if raw_max > 0 else 0.0
+
+    # Scale per-question max/earned in review if raw_max != 10
+    if raw_max > 0 and abs(scale - 1.0) > 1e-6:
+        for item_r in review:
+            item_r["earned"] = round(item_r["earned"] * scale, 2)
+            item_r["max"] = round(item_r["max"] * scale, 2)
 
     sub_record = {
         "exam_code": exam["code"],
@@ -449,9 +457,9 @@ async def student_submit_exam(code: str, req: SubmitReq):
         "student_class": req.student_class.strip(),
         "score": total_score,
         "max_score": max_score,
-        "part1_score": round(part1_score, 2),
-        "part2_score": round(part2_score, 2),
-        "part3_score": round(part3_score, 2),
+        "part1_score": round(part1_score * scale, 2),
+        "part2_score": round(part2_score * scale, 2),
+        "part3_score": round(part3_score * scale, 2),
         "answers": req.answers,
     }
     try:
@@ -481,9 +489,9 @@ async def student_submit_exam(code: str, req: SubmitReq):
         "ok": True,
         "score": total_score,
         "max_score": max_score,
-        "part1_score": round(part1_score, 2),
-        "part2_score": round(part2_score, 2),
-        "part3_score": round(part3_score, 2),
+        "part1_score": round(part1_score * scale, 2),
+        "part2_score": round(part2_score * scale, 2),
+        "part3_score": round(part3_score * scale, 2),
         "review": review,
     }
 

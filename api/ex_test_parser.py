@@ -148,10 +148,53 @@ def _replace_macro_with_arg(text: str, macro: str, fmt: str) -> str:
     return "".join(out)
 
 
+def _convert_list_env(text: str, env_name: str, mode: str) -> str:
+    """Convert \\begin{enumerate|itemize|listEX}...\\end{...} into clean readable lines."""
+    pattern = re.compile(
+        r"\\begin\{" + env_name + r"\}(?:\[[^\]]*\])?(.*?)\\end\{" + env_name + r"\}",
+        re.DOTALL,
+    )
+
+    def _repl(m: re.Match) -> str:
+        body = m.group(1)
+        # Split on \item (with optional [custom_label])
+        parts = re.split(r"\\item(?![a-zA-Z])", body)
+        lines: List[str] = []
+        idx = 0
+        for part in parts[1:]:
+            p = part.lstrip()
+            custom_lbl = None
+            if p.startswith("["):
+                lbl, next_p = read_optional_bracket(p, 0)
+                if lbl is not None:
+                    custom_lbl = lbl.strip()
+                    p = p[next_p:].lstrip()
+            idx += 1
+            if custom_lbl is not None:
+                prefix = f"{custom_lbl} " if custom_lbl else ""
+            elif mode == "number":
+                prefix = f"{idx}. "
+            elif mode == "alpha":
+                letter = chr(96 + idx) if idx <= 26 else str(idx)
+                prefix = f"{letter}) "
+            else:
+                prefix = "• "
+            p_clean = re.sub(r"\s*\n\s*", " ", p).strip()
+            lines.append(f"{prefix}{p_clean}")
+        return "\n" + "\n".join(lines) + "\n"
+
+    return pattern.sub(_repl, text)
+
+
 def clean_latex_text(text: str) -> str:
     """Clean ex_test-specific macros while preserving $...$ / $$...$$ math for KaTeX."""
     if not text:
         return ""
+
+    # Convert list environments (enumerate, itemize, listEX)
+    text = _convert_list_env(text, "enumerate", "number")
+    text = _convert_list_env(text, "itemize", "bullet")
+    text = _convert_list_env(text, "listEX", "alpha")
 
     # Remove layout hints from ex_test
     for macro in ("haicot", "motcot", "boncot", "allowbreak", "noindent", "centering"):

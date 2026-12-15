@@ -94,8 +94,11 @@
           </div>
 
           <div class="field">
-            <label>Chọn file .tex (hoặc dán code vào ô dưới)</label>
-            <input type="file" accept=".tex,.txt" onchange="readTexFile(this.files[0])" />
+            <label>Chọn file .tex hoặc file .json đã biên dịch TikZ (hoặc dán code LaTeX vào ô dưới)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="file" accept=".tex,.txt,.json" onchange="readTexOrJsonFile(this.files[0])" style="flex:1;" />
+              <button type="button" id="btnExportJson" onclick="exportParsedJson()" style="display:none;">📥 Tải .json (có hình TikZ)</button>
+            </div>
           </div>
           <textarea id="texInput" placeholder="Dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
 
@@ -132,28 +135,34 @@
               🎯 Chọn số lượng câu cho đề thi
               <span id="bankCounts" style="font-weight:400;color:var(--muted);margin-left:6px;"></span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
               <div class="field" style="margin:0;">
-                <label>Trắc nghiệm (MCQ)</label>
-                <input type="number" id="cntMcq" min="0" value="0" />
+                <label>Trắc nghiệm (0.25đ)</label>
+                <input type="number" id="cntMcq" min="0" value="0" oninput="updatePointPreview()" />
               </div>
               <div class="field" style="margin:0;">
-                <label>Đúng / Sai (TF)</label>
-                <input type="number" id="cntTf" min="0" value="0" />
+                <label>Đúng / Sai (1.0đ)</label>
+                <input type="number" id="cntTf" min="0" value="0" oninput="updatePointPreview()" />
               </div>
               <div class="field" style="margin:0;">
-                <label>Trả lời ngắn</label>
-                <input type="number" id="cntBlank" min="0" value="0" />
+                <label>Trả lời ngắn (0.25đ)</label>
+                <input type="number" id="cntBlank" min="0" value="0" oninput="updatePointPreview()" />
+              </div>
+              <div class="field" style="margin:0;">
+                <label>Số mã đề (0 trùng)</label>
+                <input type="number" id="numCodes" min="1" max="20" value="1" oninput="updatePointPreview()" />
               </div>
             </div>
+            <div id="pointSummary" style="font-size:12px;color:#312e81;background:#eef2ff;padding:6px 10px;border-radius:6px;margin-bottom:8px;"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
                 <input type="checkbox" id="shufflePick" checked style="width:auto;" /> Trộn ngẫu nhiên
               </label>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" onclick="resetExcluded()" id="btnResetExcl" style="display:none;">♻️ Khôi phục (<span id="exclCount">0</span> đã loại)</button>
+                <button type="button" onclick="autoBalance10()">⚖️ Chia chuẩn 10đ</button>
                 <button type="button" onclick="pickAll()">📋 Lấy tất cả</button>
-                <button type="button" class="btn-primary" onclick="applySample()">🎲 Tạo đề con & Xem trước</button>
+                <button type="button" class="btn-primary" onclick="applySample()">🎲 Tạo đề & Xem trước</button>
               </div>
             </div>
           </div>
@@ -226,9 +235,9 @@
 
       <!-- Full Exam Preview Card -->
       <div class="card" id="previewCard" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
           <b>👁️ Xem trước đề thi sẽ xuất bản (<span id="previewCount">0</span> câu)</b>
-          <span style="font-size:12px;color:var(--muted);">Hiển thị đầy đủ công thức KaTeX, hình TikZ và đáp án đúng</span>
+          <div id="codeTabs" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
         </div>
         <div id="previewArea" class="q-preview"></div>
       </div>
@@ -238,6 +247,8 @@
   <script>
     let adminPass = '';
     let allParsedQuestions = [];
+    let examSets = []; // Array of question arrays (1 per exam code)
+    let activeSetIdx = 0;
     let selectedQuestions = [];
     let excludedUids = new Set();
     let currentSubs = [];
@@ -290,17 +301,70 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       parsePreview();
     }
 
-    async function readTexFile(file) {
+    async function readTexOrJsonFile(file) {
       if (!file) return;
-      document.getElementById('texInput').value = await file.text();
-      document.getElementById('examTitle').value = file.name.replace(/\.[^.]+$/, '');
+      const content = await file.text();
+      const baseTitle = file.name.replace(/\.[^.]+$/, '');
+      document.getElementById('examTitle').value = baseTitle;
+      if (file.name.toLowerCase().endsWith('.json')) {
+        try {
+          const parsed = JSON.parse(content);
+          const list = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+          initBank(list, 0, true);
+          return;
+        } catch (e) {
+          showStatus('File JSON không hợp lệ: ' + e.message, false);
+          return;
+        }
+      }
+      document.getElementById('texInput').value = content;
       parsePreview();
+    }
+
+    function exportParsedJson() {
+      if (!allParsedQuestions.length) return;
+      const title = document.getElementById('examTitle').value.trim() || 'bo_de_ex_test';
+      const blob = new Blob([JSON.stringify({ title, questions: allParsedQuestions }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title}_da_bien_dich.json`;
+      a.click();
     }
 
     function showStatus(msg, ok = true) {
       const el = document.getElementById('createStatus');
       el.className = `status show ${ok ? 'ok' : 'err'}`;
       el.innerHTML = msg;
+    }
+
+    function initBank(rawQuestions, filteredEssays = 0, fromJson = false) {
+      allParsedQuestions = (rawQuestions || []).map((q, idx) => ({ ...q, _uid: idx }));
+      excludedUids = new Set();
+      updateExclBtn();
+
+      const mcqs = allParsedQuestions.filter(q => q.qtype === 'MCQ');
+      const tfs = allParsedQuestions.filter(q => q.qtype === 'TF');
+      const blanks = allParsedQuestions.filter(q => q.qtype === 'BLANK');
+
+      document.getElementById('samplerBox').style.display = 'block';
+      document.getElementById('btnExportJson').style.display = allParsedQuestions.length ? 'inline-block' : 'none';
+      document.getElementById('bankCounts').textContent = `(Kho: ${mcqs.length} TN | ${tfs.length} Đ/S | ${blanks.length} TLN)`;
+
+      document.getElementById('cntMcq').max = mcqs.length;
+      document.getElementById('cntTf').max = tfs.length;
+      document.getElementById('cntBlank').max = blanks.length;
+
+      autoBalance10(false);
+
+      const tikzWarns = allParsedQuestions.filter(q => (q.warnings || []).some(w => w.includes('TikZ'))).length;
+      const essayNote = filteredEssays > 0 ? ` (đã lọc bỏ <b>${filteredEssays}</b> câu tự luận)` : '';
+      const tikzTip = tikzWarns > 0
+        ? `<br><span style="color:#d97706;">⚠️ Có <b>${tikzWarns}</b> câu chứa hình TikZ chưa biên dịch được trên server Vercel. Hãy chạy <b>start_local.bat</b> trên máy bạn để phân tích → bấm <b>Tải .json (có hình TikZ)</b> rồi nạp lại lên đây!</span>`
+        : '';
+      const srcLabel = fromJson ? 'từ file .json' : '';
+      showStatus(`Đã nạp <b>${allParsedQuestions.length}</b> câu ${srcLabel}${essayNote}.${tikzTip}`, tikzWarns === 0);
+
+      applySample();
     }
 
     async function parsePreview() {
@@ -316,28 +380,62 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
         body: JSON.stringify({ tex })
       });
       const data = await r.json();
-      allParsedQuestions = (data.questions || []).map((q, idx) => ({ ...q, _uid: idx }));
-      excludedUids = new Set();
-      updateExclBtn();
+      initBank(data.questions || [], data.filtered_essays || 0, false);
+    }
 
-      const mcqs = allParsedQuestions.filter(q => q.qtype === 'MCQ');
-      const tfs = allParsedQuestions.filter(q => q.qtype === 'TF');
-      const blanks = allParsedQuestions.filter(q => q.qtype === 'BLANK');
+    function autoBalance10(reSample = true) {
+      const avail = allParsedQuestions.filter(q => !excludedUids.has(q._uid));
+      const maxMcq = avail.filter(q => q.qtype === 'MCQ').length;
+      const maxTf = avail.filter(q => q.qtype === 'TF').length;
+      const maxBlank = avail.filter(q => q.qtype === 'BLANK').length;
 
-      document.getElementById('samplerBox').style.display = 'block';
-      document.getElementById('bankCounts').textContent = `(Kho: ${mcqs.length} TN | ${tfs.length} Đ/S | ${blanks.length} TLN)`;
+      // Target: TF (1.0đ) + MCQ (0.25đ) + BLANK (0.25đ) = 10.0đ
+      let nTf = Math.min(4, maxTf);
+      let remUnits = Math.round((10.0 - nTf * 1.0) / 0.25);
+      // Adjust if MCQ + BLANK bank is smaller than remUnits
+      if (maxMcq + maxBlank < remUnits) {
+        nTf = Math.min(maxTf, Math.floor((10.0 - (maxMcq + maxBlank) * 0.25) / 1.0));
+        nTf = Math.max(0, nTf);
+        remUnits = Math.round((10.0 - nTf * 1.0) / 0.25);
+      }
+      let nBlank = Math.min(6, maxBlank, remUnits);
+      let nMcq = Math.min(maxMcq, remUnits - nBlank);
+      if (nMcq + nBlank < remUnits && maxBlank > nBlank) {
+        nBlank = Math.min(maxBlank, remUnits - nMcq);
+      }
 
-      const cMcq = document.getElementById('cntMcq');
-      const cTf = document.getElementById('cntTf');
-      const cBlank = document.getElementById('cntBlank');
-      cMcq.max = mcqs.length; cMcq.value = Math.min(18, mcqs.length);
-      cTf.max = tfs.length; cTf.value = Math.min(4, tfs.length);
-      cBlank.max = blanks.length; cBlank.value = Math.min(6, blanks.length);
+      document.getElementById('cntMcq').value = nMcq;
+      document.getElementById('cntTf').value = nTf;
+      document.getElementById('cntBlank').value = nBlank;
+      updatePointPreview();
+      if (reSample) applySample();
+    }
 
-      const essayNote = data.filtered_essays > 0 ? ` (đã tự động lọc bỏ <b>${data.filtered_essays}</b> câu tự luận)` : '';
-      showStatus(`Đã phân tích <b>${allParsedQuestions.length}</b> câu${essayNote}. Hãy chọn số câu bên dưới hoặc xem trước đề thi ở khung dưới.`, true);
+    function updatePointPreview() {
+      const nMcq = parseInt(document.getElementById('cntMcq').value || '0', 10);
+      const nTf = parseInt(document.getElementById('cntTf').value || '0', 10);
+      const nBlank = parseInt(document.getElementById('cntBlank').value || '0', 10);
+      const nCodes = Math.max(1, parseInt(document.getElementById('numCodes').value || '1', 10));
 
-      applySample();
+      const rawPts = nMcq * 0.25 + nTf * 1.0 + nBlank * 0.25;
+      const avail = allParsedQuestions.filter(q => !excludedUids.has(q._uid));
+      const maxMcq = avail.filter(q => q.qtype === 'MCQ').length;
+      const maxTf = avail.filter(q => q.qtype === 'TF').length;
+      const maxBlank = avail.filter(q => q.qtype === 'BLANK').length;
+
+      const possibleCodes = Math.min(
+        nMcq > 0 ? Math.floor(maxMcq / nMcq) : 99,
+        nTf > 0 ? Math.floor(maxTf / nTf) : 99,
+        nBlank > 0 ? Math.floor(maxBlank / nBlank) : 99
+      );
+      const maxDisjoint = possibleCodes === 99 ? 1 : possibleCodes;
+
+      const scaleNote = Math.abs(rawPts - 10) < 1e-6
+        ? '✅ Đạt chuẩn <b>10.00 điểm</b>'
+        : `⚖️ Điểm gốc: <b>${rawPts.toFixed(2)}đ</b> (sẽ tự quy đổi về thang <b>10 điểm</b> khi chấm)`;
+      const codeNote = `Tối đa <b>${maxDisjoint}</b> mã đề không trùng câu`;
+      const warnCodes = nCodes > maxDisjoint ? ` <span style="color:#dc2626;">(⚠️ Không đủ câu cho ${nCodes} mã đề không trùng!)</span>` : '';
+      document.getElementById('pointSummary').innerHTML = `${scaleNote} &nbsp;|&nbsp; ${codeNote}${warnCodes}`;
     }
 
     function pickSubset(arr, count, shuffle) {
@@ -382,14 +480,48 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       const nMcq = parseInt(document.getElementById('cntMcq').value || '0', 10);
       const nTf = parseInt(document.getElementById('cntTf').value || '0', 10);
       const nBlank = parseInt(document.getElementById('cntBlank').value || '0', 10);
+      const nCodes = Math.max(1, parseInt(document.getElementById('numCodes').value || '1', 10));
 
       const avail = allParsedQuestions.filter(q => !excludedUids.has(q._uid));
-      const mcqs = pickSubset(avail.filter(q => q.qtype === 'MCQ'), nMcq, shuffle);
-      const tfs = pickSubset(avail.filter(q => q.qtype === 'TF'), nTf, shuffle);
-      const blanks = pickSubset(avail.filter(q => q.qtype === 'BLANK'), nBlank, shuffle);
+      const poolMcq = pickSubset(avail.filter(q => q.qtype === 'MCQ'), avail.length, shuffle);
+      const poolTf = pickSubset(avail.filter(q => q.qtype === 'TF'), avail.length, shuffle);
+      const poolBlank = pickSubset(avail.filter(q => q.qtype === 'BLANK'), avail.length, shuffle);
 
-      selectedQuestions = [...mcqs, ...tfs, ...blanks];
+      examSets = [];
+      for (let c = 0; c < nCodes; c++) {
+        const m = poolMcq.slice(c * nMcq, (c + 1) * nMcq);
+        const t = poolTf.slice(c * nTf, (c + 1) * nTf);
+        const b = poolBlank.slice(c * nBlank, (c + 1) * nBlank);
+        if (m.length + t.length + b.length > 0) {
+          examSets.push([...m, ...t, ...b]);
+        }
+      }
+      if (examSets.length === 0) examSets.push([]);
+      activeSetIdx = 0;
+      selectedQuestions = examSets[0];
+      updatePointPreview();
+      renderCodeTabs();
       renderFullPreview();
+    }
+
+    function switchCodeTab(idx) {
+      activeSetIdx = idx;
+      selectedQuestions = examSets[idx] || [];
+      renderCodeTabs();
+      renderFullPreview();
+    }
+
+    function renderCodeTabs() {
+      const tabs = document.getElementById('codeTabs');
+      if (examSets.length <= 1) {
+        tabs.innerHTML = '<span style="font-size:12px;color:var(--muted);">Hiển thị đầy đủ công thức KaTeX, hình TikZ và đáp án đúng</span>';
+        return;
+      }
+      tabs.innerHTML = examSets.map((s, i) => `
+        <button type="button" onclick="switchCodeTab(${i})" class="${i === activeSetIdx ? 'btn-primary' : ''}" style="padding:4px 10px;font-size:12px;">
+          Mã đề ${i + 1} (${s.length} câu)
+        </button>
+      `).join('');
     }
 
     function removeSelected(idx) {
@@ -398,7 +530,8 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       excludedUids.add(removed._uid);
       updateExclBtn();
 
-      const usedUids = new Set(selectedQuestions.map(q => q._uid));
+      // Exclude UIDs used across ALL examSets so multi-code non-overlap stays intact
+      const usedUids = new Set(examSets.flat().map(q => q._uid));
       const spares = allParsedQuestions.filter(
         q => q.qtype === removed.qtype && !excludedUids.has(q._uid) && !usedUids.has(q._uid)
       );
@@ -462,36 +595,53 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
     }
 
     async function publishExam() {
-      if (selectedQuestions.length === 0) await parsePreview();
-      if (selectedQuestions.length === 0) {
+      if (examSets.length === 0 || examSets[0].length === 0) await parsePreview();
+      if (examSets.length === 0 || examSets[0].length === 0) {
         showStatus('Chưa có câu hỏi nào để xuất bản.', false);
         return;
       }
-      const payload = {
-        code: document.getElementById('examCode').value.trim(),
-        title: document.getElementById('examTitle').value.trim(),
-        duration_minutes: parseInt(document.getElementById('examDuration').value || '45', 10),
-        show_explanation: document.getElementById('showExplain').checked,
-        questions: selectedQuestions
-      };
-      const r = await fetch('/api/admin/exams', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPass },
-        body: JSON.stringify(payload)
-      });
-      const text = await r.text();
-      let res = {};
-      try { res = JSON.parse(text); } catch (e) {}
-      if (!r.ok) {
-        showStatus(`❌ ${res.detail || text || ('HTTP ' + r.status)}`, false);
-        return;
+
+      const baseCode = document.getElementById('examCode').value.trim().toUpperCase();
+      const baseTitle = document.getElementById('examTitle').value.trim() || 'Đề kiểm tra';
+      const duration = parseInt(document.getElementById('examDuration').value || '45', 10);
+      const showExplain = document.getElementById('showExplain').checked;
+
+      const createdLinks = [];
+      let warnTmp = '';
+      for (let i = 0; i < examSets.length; i++) {
+        const qs = examSets[i];
+        if (!qs || qs.length === 0) continue;
+        const suffix = examSets.length > 1 ? `-0${i + 1}` : '';
+        const code = baseCode ? `${baseCode}${suffix}` : '';
+        const title = examSets.length > 1 ? `${baseTitle} (Mã ${i + 1})` : baseTitle;
+
+        const r = await fetch('/api/admin/exams', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPass },
+          body: JSON.stringify({
+            code,
+            title,
+            duration_minutes: duration,
+            show_explanation: showExplain,
+            questions: qs
+          })
+        });
+        const text = await r.text();
+        let res = {};
+        try { res = JSON.parse(text); } catch (e) {}
+        if (!r.ok) {
+          showStatus(`❌ ${res.detail || text || ('HTTP ' + r.status)}`, false);
+          return;
+        }
+        const realCode = res.exam.code;
+        const link = `${location.origin}/?code=${realCode}`;
+        createdLinks.push(`<b>${realCode}</b>: <a href="${link}" target="_blank">${link}</a>`);
+        if (res.storage === 'temp_local' && location.hostname.includes('vercel.app')) {
+          warnTmp = '<br><span style="color:#d97706;">⚠️ Chưa cấu hình Supabase trên Vercel — đề này chỉ lưu tạm trong /tmp!</span>';
+        }
       }
-      const code = res.exam.code;
-      const link = `${location.origin}/?code=${code}`;
-      const warnTmp = res.storage === 'temp_local' && location.hostname.includes('vercel.app')
-        ? '<br><span style="color:#d97706;">⚠️ Chưa cấu hình Supabase trên Vercel — đề này chỉ lưu tạm trong /tmp và sẽ mất khi server nghỉ!</span>'
-        : '';
-      showStatus(`✅ Đã xuất bản đề <b>${code}</b>! Link cho học sinh: <a href="${link}" target="_blank">${link}</a>${warnTmp}`, true);
+
+      showStatus(`✅ Đã xuất bản <b>${createdLinks.length}</b> mã đề:<br>${createdLinks.join('<br>')}${warnTmp}`, true);
       loadExams();
     }
 
