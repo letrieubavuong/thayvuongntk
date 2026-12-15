@@ -214,8 +214,11 @@
               <div class="field"><label>Mã đề (tự sinh nếu trống)</label><input type="text" id="examCode" placeholder="VATLI12" style="text-transform:uppercase;" /></div>
               <div class="field"><label>Phút</label><input type="number" id="examDuration" value="45" min="1" /></div>
             </div>
-            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
+            </label>
+            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="lockUntilAllDone" checked style="width:auto;" /> 🔒 Chỉ cho xem đáp án khi tất cả HS đã nộp / Kết thúc bài thi
             </label>
           </div>
 
@@ -673,6 +676,7 @@
           base_title: document.getElementById('examTitle').value.trim(),
           duration_minutes: parseInt(document.getElementById('examDuration').value || '45', 10),
           show_explanation: document.getElementById('showExplain').checked,
+          lock_until_all_done: document.getElementById('lockUntilAllDone').checked,
           sets: examSets
         })
       });

@@ -189,6 +189,7 @@ class PublishReq(BaseModel):
     base_title: str = "Đề kiểm tra"
     duration_minutes: int = 45
     show_explanation: bool = True
+    lock_until_all_done: bool = True
     sets: List[List[Dict[str, Any]]]
 
 
@@ -261,6 +262,7 @@ async def publish_sets(req: PublishReq):
                 "title": title,
                 "duration_minutes": max(1, int(req.duration_minutes)),
                 "show_explanation": bool(req.show_explanation),
+                "lock_until_all_done": bool(req.lock_until_all_done),
                 "questions": clean_qs,
             })
             links.append({"code": code, "url": f"{web_url}/?code={code}"})

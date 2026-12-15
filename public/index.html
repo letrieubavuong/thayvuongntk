@@ -886,58 +886,89 @@
       const rv = document.getElementById('resultView');
       rv.style.display = 'block';
 
-      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const reviewHtml = res.review.map((item, idx) => {
-        const q = currentExam.questions[idx];
-        let detail = '';
-        if (q.qtype === 'MCQ') {
-          detail = q.options.map((opt, oIdx) => {
-            const isCorrect = item.correct_indices.includes(oIdx);
-            const isUser = item.user_ans === oIdx;
-            let cls = '';
-            if (isCorrect) cls = 'correct';
-            else if (isUser) cls = 'wrong';
-            return `<div class="opt-row ${cls}"><b>${letters[oIdx] || oIdx+1}.</b> ${escapeHtml(opt)} ${isCorrect ? '✅' : (isUser ? '❌' : '')}</div>`;
-          }).join('');
-        } else if (q.qtype === 'TF') {
-          detail = q.options.map((stmt, sIdx) => {
-            const expected = item.correct_indices.includes(sIdx);
-            const given = Array.isArray(item.user_ans) ? item.user_ans[sIdx] : null;
-            const ok = given === expected;
-            return `<div class="tf-row ${ok ? 'correct' : 'wrong'}" style="background:${ok ? 'var(--success-bg)' : 'var(--danger-bg)'}">
-              <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
-              <div style="font-size:13px;white-space:nowrap;">Đáp án: <b>${expected ? 'Đúng' : 'Sai'}</b> | Bạn chọn: <b>${given === null ? 'Bỏ trống' : (given ? 'Đúng' : 'Sai')}</b></div>
+      function renderResultView(resData) {
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        let bodyContent = '';
+
+        if (resData.answers_locked) {
+          bodyContent = `
+            <div class="card" style="text-align:center;padding:28px;border:1.5px solid #c7d2fe;background:#eef2ff;">
+              <div style="font-size:36px;margin-bottom:8px;">🔒</div>
+              <h3 style="margin:0 0 8px;color:#312e81;">Đáp án & lời giải đang tạm khóa</h3>
+              <p style="margin:0;font-size:14px;color:#4338ca;line-height:1.6;">
+                Để tránh lộ đề cho các bạn đang thi, hệ thống sẽ <b>tự động mở khóa đáp án & lời giải chi tiết</b> ngay khi tất cả học sinh nộp bài xong hoặc khi giáo viên bấm Kết thúc bài thi!
+              </p>
+            </div>
+          `;
+        } else {
+          bodyContent = (resData.review || []).map((item, idx) => {
+            const q = currentExam.questions[idx];
+            let detail = '';
+            if (q.qtype === 'MCQ') {
+              detail = q.options.map((opt, oIdx) => {
+                const isCorrect = item.correct_indices.includes(oIdx);
+                const isUser = item.user_ans === oIdx;
+                let cls = '';
+                if (isCorrect) cls = 'correct';
+                else if (isUser) cls = 'wrong';
+                return `<div class="opt-row ${cls}"><b>${letters[oIdx] || oIdx+1}.</b> ${escapeHtml(opt)} ${isCorrect ? '✅' : (isUser ? '❌' : '')}</div>`;
+              }).join('');
+            } else if (q.qtype === 'TF') {
+              detail = q.options.map((stmt, sIdx) => {
+                const expected = item.correct_indices.includes(sIdx);
+                const given = Array.isArray(item.user_ans) ? item.user_ans[sIdx] : null;
+                const ok = given === expected;
+                return `<div class="tf-row ${ok ? 'correct' : 'wrong'}" style="background:${ok ? 'var(--success-bg)' : 'var(--danger-bg)'}">
+                  <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
+                  <div style="font-size:13px;white-space:nowrap;">Đáp án: <b>${expected ? 'Đúng' : 'Sai'}</b> | Bạn chọn: <b>${given === null ? 'Bỏ trống' : (given ? 'Đúng' : 'Sai')}</b></div>
+                </div>`;
+              }).join('');
+            } else {
+              detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
+            }
+
+            const expHtml = item.explanation ? `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${escapeHtml(item.explanation)}</div>` : '';
+            return `<div class="card">
+              <div class="q-header">
+                <span class="q-num">Câu ${idx + 1}</span>
+                <span class="q-badge" style="background:${item.is_correct ? '#dcfce7' : '#f1f5f9'};color:${item.is_correct ? '#15803d' : '#475569'};">Điểm: ${item.earned} / ${item.max}</span>
+              </div>
+              <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
+              <div class="opt-list">${detail}</div>
+              ${expHtml}
             </div>`;
           }).join('');
-        } else {
-          detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
         }
 
-        const expHtml = item.explanation ? `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${escapeHtml(item.explanation)}</div>` : '';
-        return `<div class="card">
-          <div class="q-header">
-            <span class="q-num">Câu ${idx + 1}</span>
-            <span class="q-badge" style="background:${item.is_correct ? '#dcfce7' : '#f1f5f9'};color:${item.is_correct ? '#15803d' : '#475569'};">Điểm: ${item.earned} / ${item.max}</span>
+        rv.innerHTML = `
+          <div class="score-banner">
+            <div style="font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0.5px;">KẾT QUẢ BÀI THI — THẦY VƯƠNG NTK</div>
+            <div class="score-big">${resData.score} / ${resData.max_score} điểm</div>
+            <div class="score-parts">
+              <span>Phần I: <b>${resData.part1_score}đ</b></span>
+              <span>Phần II: <b>${resData.part2_score}đ</b></span>
+              <span>Phần III: <b>${resData.part3_score}đ</b></span>
+            </div>
           </div>
-          <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
-          <div class="opt-list">${detail}</div>
-          ${expHtml}
-        </div>`;
-      }).join('');
+          ${bodyContent}
+        `;
+        renderMath(rv);
+      }
 
-      rv.innerHTML = `
-        <div class="score-banner">
-          <div style="font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0.5px;">KẾT QUẢ BÀI THI — THẦY VƯƠNG NTK</div>
-          <div class="score-big">${res.score} / ${res.max_score} điểm</div>
-          <div class="score-parts">
-            <span>Phần I: <b>${res.part1_score}đ</b></span>
-            <span>Phần II: <b>${res.part2_score}đ</b></span>
-            <span>Phần III: <b>${res.part3_score}đ</b></span>
-          </div>
-        </div>
-        ${reviewHtml}
-      `;
-      renderMath(rv);
+      renderResultView(res);
+
+      if (res.answers_locked) {
+        const pollUnlock = setInterval(async () => {
+          try {
+            const ur = await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/review?student_id=${encodeURIComponent(currentStudentId)}`);
+            const udata = await ur.json();
+            if (udata.unlocked) {
+              clearInterval(pollUnlock);
+              renderResultView({ ...udata, answers_locked: false });
+            }
+          } catch (e) {}
+        }, 5000);
+      }
     }
   </script>
 </body>

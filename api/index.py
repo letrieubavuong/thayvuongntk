@@ -71,6 +71,7 @@ class CreateExamReq(BaseModel):
     title: str
     duration_minutes: int = 45
     show_explanation: bool = True
+    lock_until_all_done: bool = True
     questions: List[Dict[str, Any]]
 
 
@@ -188,6 +189,7 @@ async def admin_create_exam(
         "title": req.title.strip() or "Đề kiểm tra",
         "duration_minutes": max(1, int(req.duration_minutes)),
         "show_explanation": bool(req.show_explanation),
+        "lock_until_all_done": bool(req.lock_until_all_done),
         "questions": req.questions,
     }
     try:
@@ -550,91 +552,18 @@ async def student_submit_exam(code: str, req: SubmitReq):
         )
 
     questions = exam.get("questions", [])
-    part1_score = 0.0
-    part2_score = 0.0
-    part3_score = 0.0
-    max_score = 0.0
-    review: List[Dict[str, Any]] = []
-
-    tf_points_table = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}
-
-    for idx, q in enumerate(questions):
-        qtype = q.get("qtype", "MCQ")
-        user_ans = req.answers.get(str(idx))
-        earned = 0.0
-        q_max = 0.0
-        is_correct = False
-
-        if qtype == "MCQ":
-            q_max = 0.25
-            correct_list = q.get("correct_indices", [])
-            if user_ans is not None and int(user_ans) in correct_list:
-                earned = 0.25
-                is_correct = True
-            part1_score += earned
-
-        elif qtype == "TF":
-            q_max = 1.0
-            correct_set = set(q.get("correct_indices", []))
-            num_opts = len(q.get("options", [])) or 4
-            # user_ans expected as list of booleans/nulls of length num_opts
-            matched = 0
-            if isinstance(user_ans, list):
-                for s_idx in range(num_opts):
-                    if s_idx < len(user_ans) and user_ans[s_idx] is not None:
-                        expected_bool = s_idx in correct_set
-                        if bool(user_ans[s_idx]) == expected_bool:
-                            matched += 1
-            earned = tf_points_table.get(matched, 1.0 if matched >= 4 else 0.0)
-            is_correct = matched == num_opts
-            part2_score += earned
-
-        else:
-            # BLANK (0.25 raw points per correct answer)
-            q_max = 0.25
-            expected_ans = _normalize_short_ans(q.get("short_answer", ""))
-            given_ans = _normalize_short_ans(str(user_ans or ""))
-            if expected_ans and given_ans == expected_ans:
-                earned = 0.25
-                is_correct = True
-            part3_score += earned
-
-        max_score += q_max
-        item_review: Dict[str, Any] = {
-            "idx": idx,
-            "qtype": qtype,
-            "earned": round(earned, 2),
-            "max": q_max,
-            "is_correct": is_correct,
-            "user_ans": user_ans,
-            "correct_indices": q.get("correct_indices", []),
-            "short_answer": q.get("short_answer", ""),
-        }
-        if exam.get("show_explanation", True):
-            item_review["explanation"] = q.get("explanation", "")
-        review.append(item_review)
-
-    raw_max = max_score
-    scale = (10.0 / raw_max) if raw_max > 0 else 1.0
-    total_score = round((part1_score + part2_score + part3_score) * scale, 2)
-    max_score = 10.0 if raw_max > 0 else 0.0
-
-    # Scale per-question max/earned in review if raw_max != 10
-    if raw_max > 0 and abs(scale - 1.0) > 1e-6:
-        for item_r in review:
-            item_r["earned"] = round(item_r["earned"] * scale, 2)
-            item_r["max"] = round(item_r["max"] * scale, 2)
+    graded = grade_exam_answers(exam, req.answers)
 
     sub_record = {
         "exam_code": exam["code"],
         "student_id": sid,
         "student_name": req.student_name.strip(),
         "student_class": req.student_class.strip(),
-        "score": total_score,
-        "max_score": max_score,
-        "part1_score": round(part1_score * scale, 2),
-        "part2_score": round(part2_score * scale, 2),
-        "part3_score": round(part3_score * scale, 2),
+        "score": graded["score"],
+        "max_score": graded["max_score"],
+        "part1_score": graded["part1_score"],
+        "part2_score": graded["part2_score"],
+        "part3_score": graded["part3_score"],
         "answers": req.answers,
     }
     try:
@@ -648,8 +577,8 @@ async def student_submit_exam(code: str, req: SubmitReq):
                 "status": "submitted",
                 "answered_count": len(questions),
                 "total_questions": len(questions),
-                "score": total_score,
-                "max_score": max_score,
+                "score": graded["score"],
+                "max_score": graded["max_score"],
             }
         )
     except httpx.HTTPStatusError as e:
@@ -660,15 +589,58 @@ async def student_submit_exam(code: str, req: SubmitReq):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi lưu bài làm: {e}")
 
+    # Check if answers should be locked until all students finish or exam ends
+    lock_mode = exam.get("lock_until_all_done", True)
+    sessions = await list_sessions(exam["code"])
+    any_doing = any(s.get("status") == "doing" for s in sessions)
+    answers_locked = bool(lock_mode and not exam.get("is_closed") and any_doing)
+
+    if answers_locked:
+        return {
+            "ok": True,
+            "answers_locked": True,
+            "score": graded["score"],
+            "max_score": graded["max_score"],
+            "part1_score": graded["part1_score"],
+            "part2_score": graded["part2_score"],
+            "part3_score": graded["part3_score"],
+            "review": [],
+        }
+
     return {
         "ok": True,
-        "score": total_score,
-        "max_score": max_score,
-        "part1_score": round(part1_score * scale, 2),
-        "part2_score": round(part2_score * scale, 2),
-        "part3_score": round(part3_score * scale, 2),
-        "review": review,
+        "answers_locked": False,
+        "score": graded["score"],
+        "max_score": graded["max_score"],
+        "part1_score": graded["part1_score"],
+        "part2_score": graded["part2_score"],
+        "part3_score": graded["part3_score"],
+        "review": graded["review"],
     }
+
+
+@app.get("/api/exams/{code}/review")
+async def student_check_review(code: str, student_id: str):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
+    sid = student_id.strip().upper()
+    sess = await get_session(exam["code"], sid)
+    if not sess or sess.get("status") != "submitted":
+        return {"unlocked": False}
+
+    lock_mode = exam.get("lock_until_all_done", True)
+    sessions = await list_sessions(exam["code"])
+    any_doing = any(s.get("status") == "doing" for s in sessions)
+    if lock_mode and not exam.get("is_closed") and any_doing:
+        return {"unlocked": False}
+
+    # Find student's submitted answers
+    subs = await list_submissions(exam["code"])
+    my_sub = next((x for x in subs if (x.get("student_id") or "").upper() == sid), None)
+    ans = (my_sub or {}).get("answers") or sess.get("draft_answers") or {}
+    graded = grade_exam_answers(exam, ans)
+    return {"unlocked": True, **graded}
 
 
 class _VercelPathMiddleware:

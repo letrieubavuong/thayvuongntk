@@ -56,3 +56,4 @@ alter table exam_sessions add column if not exists idle_seconds int not null def
 alter table exam_sessions add column if not exists last_warning text not null default '';
 alter table exam_sessions add column if not exists draft_answers jsonb not null default '{}'::jsonb;
 alter table exams add column if not exists is_closed boolean not null default false;
+alter table exams add column if not exists lock_until_all_done boolean not null default true;
