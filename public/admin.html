@@ -298,6 +298,7 @@
                   <th>Lớp</th>
                   <th>Tiến độ</th>
                   <th>Trạng thái</th>
+                  <th>Giám sát / Cảnh báo</th>
                   <th>Điểm</th>
                 </tr>
               </thead>
@@ -806,7 +807,7 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       document.getElementById('monitorCard').style.display = 'block';
       document.getElementById('monCode').textContent = code;
       fetchMonitor();
-      monitorTimer = setInterval(fetchMonitor, 5000);
+      monitorTimer = setInterval(fetchMonitor, 3000);
     }
 
     function stopMonitor() {
@@ -825,21 +826,29 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       const sessions = data.sessions || [];
       const doing = sessions.filter(s => s.status === 'doing').length;
       const done = sessions.filter(s => s.status === 'submitted').length;
-      document.getElementById('monSummary').textContent = `(Đang làm: ${doing} | Đã nộp: ${done} | Tự cập nhật mỗi 5s)`;
+      document.getElementById('monSummary').textContent = `(Đang làm: ${doing} | Đã nộp: ${done} | Tự cập nhật mỗi 3s)`;
       document.getElementById('monTableBody').innerHTML = sessions.map(s => {
         const badge = s.status === 'submitted'
           ? '<span style="color:#15803d;font-weight:700;">✅ Đã nộp</span>'
           : '<span style="color:#d97706;font-weight:700;">🟢 Đang làm</span>';
         const scoreStr = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
+        const vCount = s.violation_count || 0;
+        const idleSec = s.idle_seconds || 0;
+        const alerts = [];
+        if (vCount > 0) alerts.push(`<span style="color:#dc2626;font-weight:700;">🚨 Rời tab: ${vCount} lần</span>`);
+        if (s.status === 'doing' && idleSec >= 30) alerts.push(`<span style="color:#ea580c;font-weight:700;">⚠️ Ngưng thao tác ${idleSec}s</span>`);
+        const alertHtml = alerts.length ? alerts.join('<br>') : '<span style="color:#16a34a;">Bình thường</span>';
+
         return `<tr>
           <td><b>${escapeHtml(s.student_id)}</b></td>
           <td>${escapeHtml(s.student_name)}</td>
           <td>${escapeHtml(s.student_class)}</td>
           <td>${s.answered_count || 0}/${data.total_questions || 0} câu</td>
           <td>${badge}</td>
+          <td style="font-size:12px;">${alertHtml}</td>
           <td><b>${scoreStr}</b></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+      }).join('') || '<tr><td colspan="7" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
     }
 
     function exportCsv() {

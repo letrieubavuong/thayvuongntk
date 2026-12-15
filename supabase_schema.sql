@@ -49,3 +49,8 @@ alter table submissions add column if not exists student_id text not null defaul
 grant usage on schema public to service_role;
 grant all privileges on table exams, exam_sessions, submissions to service_role;
 grant usage, select on all sequences in schema public to service_role;
+
+-- Bổ sung cột theo dõi vi phạm & không thao tác
+alter table exam_sessions add column if not exists violation_count int not null default 0;
+alter table exam_sessions add column if not exists idle_seconds int not null default 0;
+alter table exam_sessions add column if not exists last_warning text not null default '';

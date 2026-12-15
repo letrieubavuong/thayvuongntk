@@ -82,6 +82,9 @@ class JoinReq(BaseModel):
 class HeartbeatReq(BaseModel):
     student_id: str
     answered_count: int = 0
+    violation_count: int = 0
+    idle_seconds: int = 0
+    last_warning: str = ""
 
 
 class SubmitReq(BaseModel):
@@ -344,6 +347,9 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
             "status": "doing",
             "answered_count": max(0, int(req.answered_count)),
             "total_questions": existing.get("total_questions", 0),
+            "violation_count": max(int(existing.get("violation_count", 0)), int(req.violation_count)),
+            "idle_seconds": max(0, int(req.idle_seconds)),
+            "last_warning": (req.last_warning or existing.get("last_warning", ""))[:200],
         }
     )
     return {"ok": True}

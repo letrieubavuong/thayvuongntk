@@ -326,6 +326,47 @@
     }
     .tikz-fig svg { max-width: 100%; height: auto; display: block; }
     .err-msg { color: var(--danger); font-size: 13px; margin-top: 10px; text-align: center; font-weight: 600; }
+    .exam-protected {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      user-select: none;
+    }
+    #examWatermark {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      display: none;
+      overflow: hidden;
+      opacity: 0.08;
+      font-size: 18px;
+      font-weight: 800;
+      color: #1e1b4b;
+      transform: rotate(-24deg) scale(1.3);
+      line-height: 4.5;
+      text-align: center;
+      word-spacing: 24px;
+    }
+    #cheatModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .cheat-card {
+      background: #fff;
+      border: 2px solid var(--danger);
+      border-radius: 16px;
+      max-width: 440px;
+      width: 100%;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    }
   </style>
 </head>
 <body>
@@ -398,13 +439,30 @@
     <div id="resultView" style="display:none;"></div>
   </div>
 
+  <!-- Dynamic Watermark & Anti-Cheat Warning Modal -->
+  <div id="examWatermark"></div>
+  <div id="cheatModal">
+    <div class="cheat-card">
+      <div style="font-size:40px;margin-bottom:8px;">🚨</div>
+      <h3 style="margin:0 0 8px;color:var(--danger);font-size:19px;">CẢNH BÁO VI PHẠM QUY CHẾ</h3>
+      <p id="cheatMsg" style="margin:0 0 16px;font-size:14px;line-height:1.55;color:var(--text);"></p>
+      <button class="btn-primary" onclick="document.getElementById('cheatModal').style.display='none'">Tôi đã hiểu & Quay lại làm bài</button>
+    </div>
+  </div>
+
   <script>
     let currentExam = null;
     let currentStudentId = '';
     let answers = {};
     let timerInterval = null;
     let heartbeatInterval = null;
+    let idleInterval = null;
     let remainingSec = 0;
+    let isExamActive = false;
+    let violationCount = 0;
+    let lastWarning = '';
+    let lastActivityAt = Date.now();
+    let idleReported = false;
 
     function genId() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -492,13 +550,93 @@
 
     async function sendHeartbeat() {
       if (!currentExam || !currentStudentId) return;
+      const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
       try {
         await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/heartbeat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ student_id: currentStudentId, answered_count: countAnswered() })
+          body: JSON.stringify({
+            student_id: currentStudentId,
+            answered_count: countAnswered(),
+            violation_count: violationCount,
+            idle_seconds: idleSec,
+            last_warning: lastWarning
+          })
         });
       } catch (e) {}
+    }
+
+    function triggerWarning(reason) {
+      if (!isExamActive) return;
+      violationCount++;
+      lastWarning = reason;
+      document.getElementById('cheatMsg').innerHTML =
+        `<b>${escapeHtml(reason)}</b><br><br>Hệ thống đã ghi nhận lần cảnh báo thứ <b>${violationCount}</b> và báo ngay về màn hình Giáo viên. Vui lòng tập trung làm bài!`;
+      document.getElementById('cheatModal').style.display = 'flex';
+      sendHeartbeat();
+    }
+
+    function setupAntiCheat(studentName, sid) {
+      isExamActive = true;
+      violationCount = 0;
+      lastWarning = '';
+      lastActivityAt = Date.now();
+      document.getElementById('examView').classList.add('exam-protected');
+
+      // Dynamic Watermark across screen
+      const wm = document.getElementById('examWatermark');
+      const stamp = `THẦY VƯƠNG NTK • ${sid} • ${studentName}   `;
+      wm.textContent = stamp.repeat(45);
+      wm.style.display = 'block';
+
+      // Track user activity for idle detection
+      const markActive = () => {
+        lastActivityAt = Date.now();
+        idleReported = false;
+      };
+      ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'].forEach(evt => {
+        window.addEventListener(evt, markActive, { passive: true });
+      });
+
+      idleInterval = setInterval(() => {
+        if (!isExamActive) return;
+        const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
+        if (idleSec >= 30 && !idleReported) {
+          idleReported = true;
+          lastWarning = `Không thao tác trên máy (${idleSec}s)`;
+          sendHeartbeat();
+        }
+      }, 5000);
+
+      // Detect tab switch / minimize / leaving exam window
+      document.addEventListener('visibilitychange', () => {
+        if (isExamActive && document.hidden) {
+          triggerWarning('Bạn vừa chuyển tab hoặc thu nhỏ màn hình làm bài!');
+        }
+      });
+      window.addEventListener('blur', () => {
+        if (isExamActive) {
+          triggerWarning('Bạn vừa thoát ra khỏi cửa sổ làm bài!');
+        }
+      });
+
+      // Block right-click, copy, PrintScreen, DevTools shortcuts
+      document.addEventListener('contextmenu', (e) => { if (isExamActive) e.preventDefault(); });
+      document.addEventListener('copy', (e) => { if (isExamActive) e.preventDefault(); });
+      document.addEventListener('keydown', (e) => {
+        if (!isExamActive) return;
+        if (e.key === 'PrintScreen') {
+          e.preventDefault();
+          triggerWarning('Phát hiện thao tác chụp màn hình (PrintScreen)!');
+        } else if (
+          e.key === 'F12' ||
+          (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
+          (e.ctrlKey && ['U', 'P', 'C', 'X'].includes(e.key.toUpperCase()))
+        ) {
+          e.preventDefault();
+          triggerWarning('Phát hiện phím tắt bị cấm trong lúc thi!');
+        }
+      });
     }
 
     async function startExam() {
@@ -547,6 +685,7 @@
 
       renderQuestions();
       updateProgressUI();
+      setupAntiCheat(name, currentStudentId);
       startTimer(currentExam.duration_minutes * 60);
       heartbeatInterval = setInterval(sendHeartbeat, 10000);
     }
@@ -647,8 +786,12 @@
 
     async function submitExam(auto = false) {
       if (!auto && !confirm('Bạn có chắc chắn muốn nộp bài?')) return;
+      isExamActive = false;
+      document.getElementById('examWatermark').style.display = 'none';
+      document.getElementById('cheatModal').style.display = 'none';
       clearInterval(timerInterval);
       clearInterval(heartbeatInterval);
+      clearInterval(idleInterval);
 
       const payload = {
         student_id: currentStudentId,
