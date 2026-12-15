@@ -68,6 +68,13 @@ async def save_exam(exam: Dict[str, Any]) -> Dict[str, Any]:
                 headers=headers,
                 json=exam,
             )
+            if r.status_code == 400 and "is_closed" in exam:
+                trimmed = {k: v for k, v in exam.items() if k != "is_closed"}
+                r = await client.post(
+                    f"{SUPABASE_URL}/rest/v1/exams",
+                    headers=headers,
+                    json=trimmed,
+                )
             r.raise_for_status()
             rows = r.json()
             return rows[0] if rows else exam

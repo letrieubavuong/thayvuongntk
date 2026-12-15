@@ -55,3 +55,4 @@ alter table exam_sessions add column if not exists violation_count int not null 
 alter table exam_sessions add column if not exists idle_seconds int not null default 0;
 alter table exam_sessions add column if not exists last_warning text not null default '';
 alter table exam_sessions add column if not exists draft_answers jsonb not null default '{}'::jsonb;
+alter table exams add column if not exists is_closed boolean not null default false;

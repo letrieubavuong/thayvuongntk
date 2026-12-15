@@ -31,6 +31,7 @@ if str(API_DIR) not in sys.path:
     sys.path.insert(0, str(API_DIR))
 
 from ex_test_parser import parse_ex_test_with_stats
+from index import grade_exam_answers
 
 CONFIG_PATH = BASE_DIR / "teacher_config.json"
 UI_PATH = BASE_DIR / "teacher_ui.html"
@@ -139,6 +140,20 @@ class SupabaseClient:
             )
             r.raise_for_status()
             return r.json()
+
+    def save_submission(self, sub: Dict[str, Any]) -> None:
+        with httpx.Client(timeout=15) as c:
+            r = c.post(f"{self.url}/rest/v1/submissions", headers=self._headers(), json=sub)
+            r.raise_for_status()
+
+    def upsert_session(self, sess: Dict[str, Any]) -> None:
+        with httpx.Client(timeout=15) as c:
+            r = c.post(
+                f"{self.url}/rest/v1/exam_sessions",
+                headers=self._headers("resolution=merge-duplicates,return=representation"),
+                json=sess,
+            )
+            r.raise_for_status()
 
 
 def _get_client() -> SupabaseClient:
@@ -273,6 +288,53 @@ async def del_exam(code: str):
 async def monitor_exam(code: str):
     sessions = _get_client().list_sessions(code)
     return {"sessions": sessions}
+
+
+@local_app.post("/local/end-exam/{code}")
+async def end_exam(code: str):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    exam["is_closed"] = True
+    try:
+        c.save_exam(exam)
+    except Exception:
+        # Fallback if is_closed column hasn't been added via SQL yet
+        exam.pop("is_closed", None)
+        c.save_exam(exam)
+
+    sessions = c.list_sessions(code)
+    auto_count = 0
+    for s in sessions:
+        if s.get("status") == "doing":
+            draft = s.get("draft_answers") or {}
+            graded = grade_exam_answers(exam, draft)
+            c.save_submission({
+                "exam_code": exam["code"],
+                "student_id": s["student_id"],
+                "student_name": s.get("student_name", ""),
+                "student_class": s.get("student_class", ""),
+                "score": graded["score"],
+                "max_score": graded["max_score"],
+                "part1_score": graded["part1_score"],
+                "part2_score": graded["part2_score"],
+                "part3_score": graded["part3_score"],
+                "answers": draft,
+            })
+            c.upsert_session({
+                "exam_code": exam["code"],
+                "student_id": s["student_id"],
+                "student_name": s.get("student_name", ""),
+                "student_class": s.get("student_class", ""),
+                "status": "submitted",
+                "answered_count": len(exam.get("questions", [])),
+                "total_questions": len(exam.get("questions", [])),
+                "score": graded["score"],
+                "max_score": graded["max_score"],
+            })
+            auto_count += 1
+    return {"ok": True, "auto_submitted_count": auto_count}
 
 
 @local_app.get("/local/scores/{code}")

@@ -310,6 +310,12 @@ async def student_join_exam(code: str, req: JoinReq):
     if not sid:
         sid = "HS-" + _gen_code(6)
 
+    if exam.get("is_closed"):
+        raise HTTPException(
+            status_code=403,
+            detail="Đề thi này đã được giáo viên kết thúc.",
+        )
+
     existing = await get_session(exam["code"], sid)
     if existing and existing.get("status") == "submitted":
         raise HTTPException(
@@ -354,9 +360,11 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
     sid = req.student_id.strip().upper()
     if not sid:
         return {"ok": False}
+    exam = await get_exam(code)
+    exam_ended = bool(exam and exam.get("is_closed"))
     existing = await get_session(code, sid)
     if not existing or existing.get("status") == "submitted":
-        return {"ok": False}
+        return {"ok": False, "exam_ended": exam_ended}
     payload = {
         "exam_code": code,
         "student_id": sid,
@@ -372,7 +380,139 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
     if req.draft_answers is not None:
         payload["draft_answers"] = req.draft_answers
     await upsert_session(payload)
-    return {"ok": True}
+    return {"ok": True, "exam_ended": exam_ended}
+
+
+def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[str, Any]:
+    """Grade student answers on a 10-point GDPT 2018 scale."""
+    questions = exam.get("questions", [])
+    part1_score = 0.0
+    part2_score = 0.0
+    part3_score = 0.0
+    max_score = 0.0
+    review: List[Dict[str, Any]] = []
+    tf_points_table = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}
+
+    for idx, q in enumerate(questions):
+        qtype = q.get("qtype", "MCQ")
+        user_ans = answers.get(str(idx))
+        earned = 0.0
+        q_max = 0.0
+        is_correct = False
+
+        if qtype == "MCQ":
+            q_max = 0.25
+            correct_list = q.get("correct_indices", [])
+            if user_ans is not None and int(user_ans) in correct_list:
+                earned = 0.25
+                is_correct = True
+            part1_score += earned
+        elif qtype == "TF":
+            q_max = 1.0
+            correct_set = set(q.get("correct_indices", []))
+            num_opts = len(q.get("options", [])) or 4
+            matched = 0
+            if isinstance(user_ans, list):
+                for s_idx in range(num_opts):
+                    if s_idx < len(user_ans) and user_ans[s_idx] is not None:
+                        if bool(user_ans[s_idx]) == (s_idx in correct_set):
+                            matched += 1
+            earned = tf_points_table.get(matched, 1.0 if matched >= 4 else 0.0)
+            is_correct = matched == num_opts
+            part2_score += earned
+        else:
+            q_max = 0.25
+            expected_ans = _normalize_short_ans(q.get("short_answer", ""))
+            given_ans = _normalize_short_ans(str(user_ans or ""))
+            if expected_ans and given_ans == expected_ans:
+                earned = 0.25
+                is_correct = True
+            part3_score += earned
+
+        max_score += q_max
+        item_review: Dict[str, Any] = {
+            "idx": idx,
+            "qtype": qtype,
+            "earned": round(earned, 2),
+            "max": q_max,
+            "is_correct": is_correct,
+            "user_ans": user_ans,
+            "correct_indices": q.get("correct_indices", []),
+            "short_answer": q.get("short_answer", ""),
+        }
+        if exam.get("show_explanation", True):
+            item_review["explanation"] = q.get("explanation", "")
+        review.append(item_review)
+
+    raw_max = max_score
+    scale = (10.0 / raw_max) if raw_max > 0 else 1.0
+    total_score = round((part1_score + part2_score + part3_score) * scale, 2)
+    final_max = 10.0 if raw_max > 0 else 0.0
+
+    if raw_max > 0 and abs(scale - 1.0) > 1e-6:
+        for item_r in review:
+            item_r["earned"] = round(item_r["earned"] * scale, 2)
+            item_r["max"] = round(item_r["max"] * scale, 2)
+
+    return {
+        "score": total_score,
+        "max_score": final_max,
+        "part1_score": round(part1_score * scale, 2),
+        "part2_score": round(part2_score * scale, 2),
+        "part3_score": round(part3_score * scale, 2),
+        "review": review,
+    }
+
+
+@app.post("/api/admin/exams/{code}/end")
+async def admin_end_exam(
+    code: str,
+    x_admin_password: Optional[str] = Header(default=None),
+):
+    _check_admin(x_admin_password)
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đề thi.")
+
+    exam["is_closed"] = True
+    await save_exam(exam)
+
+    sessions = await list_sessions(exam["code"])
+    auto_count = 0
+    for s in sessions:
+        if s.get("status") == "doing":
+            draft = s.get("draft_answers") or {}
+            graded = grade_exam_answers(exam, draft)
+            await save_submission(
+                {
+                    "exam_code": exam["code"],
+                    "student_id": s["student_id"],
+                    "student_name": s.get("student_name", ""),
+                    "student_class": s.get("student_class", ""),
+                    "score": graded["score"],
+                    "max_score": graded["max_score"],
+                    "part1_score": graded["part1_score"],
+                    "part2_score": graded["part2_score"],
+                    "part3_score": graded["part3_score"],
+                    "answers": draft,
+                }
+            )
+            await upsert_session(
+                {
+                    "exam_code": exam["code"],
+                    "student_id": s["student_id"],
+                    "student_name": s.get("student_name", ""),
+                    "student_class": s.get("student_class", ""),
+                    "status": "submitted",
+                    "answered_count": len(exam.get("questions", [])),
+                    "total_questions": len(exam.get("questions", [])),
+                    "score": graded["score"],
+                    "max_score": graded["max_score"],
+                }
+            )
+            auto_count += 1
+
+    return {"ok": True, "auto_submitted_count": auto_count}
 
 
 @app.post("/api/exams/{code}/submit")
@@ -393,8 +533,17 @@ async def student_submit_exam(code: str, req: SubmitReq):
         raise HTTPException(status_code=400, detail="Vui lòng nhập họ và tên.")
 
     sid = (req.student_id or "").strip().upper() or ("HS-" + _gen_code(6))
+    if exam.get("is_closed"):
+        raise HTTPException(
+            status_code=403,
+            detail="Đề thi này đã được giáo viên kết thúc.",
+        )
+
     existing = await get_session(exam["code"], sid)
     if existing and existing.get("status") == "submitted":
+        if exam.get("is_closed"):
+            graded_saved = grade_exam_answers(exam, existing.get("draft_answers") or req.answers)
+            return {"ok": True, **graded_saved}
         raise HTTPException(
             status_code=409,
             detail=f"Mã học sinh {sid} đã nộp bài cho đề thi này rồi.",

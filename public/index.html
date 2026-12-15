@@ -607,7 +607,7 @@
       if (!currentExam || !currentStudentId) return;
       const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
       try {
-        await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/heartbeat`, {
+        const r = await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/heartbeat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -619,6 +619,11 @@
             draft_answers: answers
           })
         });
+        const hdata = await r.json().catch(() => ({}));
+        if (hdata.exam_ended && isExamActive) {
+          alert('⏰ Giáo viên đã kết thúc bài thi! Hệ thống tự động nộp bài và báo điểm.');
+          submitExam(true);
+        }
       } catch (e) {}
     }
 
@@ -747,7 +752,7 @@
       setupAntiCheat(name, currentStudentId);
       if (jdata.violation_count) violationCount = jdata.violation_count;
       startTimer(jdata.remaining_seconds || (currentExam.duration_minutes * 60));
-      heartbeatInterval = setInterval(sendHeartbeat, 10000);
+      heartbeatInterval = setInterval(sendHeartbeat, 6000);
     }
 
     function startTimer(seconds) {

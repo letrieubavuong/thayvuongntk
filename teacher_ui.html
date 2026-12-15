@@ -286,10 +286,11 @@
     <div id="view-monitor" class="view">
       <div class="page-head">
         <h2>👁️ Theo dõi học sinh làm bài trực tiếp</h2>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <select id="monExamSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;"></select>
           <button class="btn" onclick="refreshExamList()">🔄 Làm mới DS đề</button>
           <button class="btn btn-primary" id="btnMonToggle" onclick="toggleMonitor()">▶️ Bắt đầu theo dõi (3s)</button>
+          <button class="btn btn-danger" onclick="endExamNow()">🛑 Kết thúc bài thi (Thu bài tất cả)</button>
         </div>
       </div>
 
@@ -752,6 +753,20 @@
       if (!currentBankStudentUrl) return;
       navigator.clipboard.writeText(currentBankStudentUrl);
       alert('Đã copy link thi: ' + currentBankStudentUrl);
+    }
+
+    async function endExamNow() {
+      const code = document.getElementById('monExamSelect').value;
+      if (!code) return;
+      if (!confirm(`Kết thúc bài thi ${code}?\nToàn bộ học sinh đang làm bài sẽ tự động được nộp bài và chấm điểm ngay lập tức.`)) return;
+      const r = await fetch(`/local/end-exam/${encodeURIComponent(code)}`, { method: 'POST' });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`✅ Đã kết thúc bài thi ${code}! Tự động thu và chấm điểm ${res.auto_submitted_count} học sinh đang làm.`);
+        fetchMonitor();
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi kết thúc bài thi.'));
+      }
     }
 
     function toggleMonitor() {
