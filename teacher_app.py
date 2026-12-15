@@ -146,6 +146,16 @@ class SupabaseClient:
             r = c.post(f"{self.url}/rest/v1/submissions", headers=self._headers(), json=sub)
             r.raise_for_status()
 
+    def update_submission(self, sub_id: Any, data: Dict[str, Any]) -> None:
+        with httpx.Client(timeout=15) as c:
+            r = c.patch(
+                f"{self.url}/rest/v1/submissions",
+                headers=self._headers(),
+                params={"id": f"eq.{sub_id}"},
+                json=data,
+            )
+            r.raise_for_status()
+
     def upsert_session(self, sess: Dict[str, Any]) -> None:
         with httpx.Client(timeout=15) as c:
             r = c.post(
@@ -276,6 +286,58 @@ async def get_exam_detail(code: str):
     cfg = load_config()
     web_url = cfg.get("web_url", DEFAULT_WEB_URL).rstrip("/") or DEFAULT_WEB_URL
     return {"ok": True, "exam": exam, "student_url": f"{web_url}/?code={code}"}
+
+
+class RegradeReq(BaseModel):
+    questions: List[Dict[str, Any]]
+
+
+@local_app.post("/local/regrade/{code}")
+async def regrade_exam(code: str, req: RegradeReq):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+
+    exam["questions"] = req.questions
+    c.save_exam(exam)
+
+    subs = c.list_submissions(code)
+    updated_count = 0
+    for s in subs:
+        ans = s.get("answers") or {}
+        graded = grade_exam_answers(exam, ans)
+        if s.get("id") is not None:
+            c.update_submission(
+                s["id"],
+                {
+                    "score": graded["score"],
+                    "max_score": graded["max_score"],
+                    "part1_score": graded["part1_score"],
+                    "part2_score": graded["part2_score"],
+                    "part3_score": graded["part3_score"],
+                },
+            )
+        if s.get("student_id"):
+            try:
+                c.upsert_session(
+                    {
+                        "exam_code": exam["code"],
+                        "student_id": s["student_id"],
+                        "student_name": s.get("student_name", ""),
+                        "student_class": s.get("student_class", ""),
+                        "status": "submitted",
+                        "answered_count": len(req.questions),
+                        "total_questions": len(req.questions),
+                        "score": graded["score"],
+                        "max_score": graded["max_score"],
+                    }
+                )
+            except Exception:
+                pass
+        updated_count += 1
+
+    return {"ok": True, "regraded_count": updated_count}
 
 
 @local_app.delete("/local/exams/{code}")

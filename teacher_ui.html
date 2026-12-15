@@ -268,11 +268,13 @@
           <button class="btn btn-primary" onclick="loadExamDetail()">🔍 Xem đề & Đáp án</button>
           <button class="btn" onclick="copyAnswerKey()">📋 Copy bảng đáp án</button>
           <button class="btn btn-success" onclick="copyStudentLink()">🔗 Copy link thi</button>
+          <button class="btn btn-primary" onclick="saveAndRegrade()">💾 Lưu đáp án & Chấm lại điểm</button>
         </div>
       </div>
 
       <div class="card" id="bankMetaCard" style="display:none;background:#eef2ff;border-color:#c7d2fe;">
         <div id="bankMetaText" style="font-size:13.5px;color:#312e81;font-weight:600;"></div>
+        <div style="font-size:12px;color:#4338ca;margin-top:4px;">💡 Mẹo: Bạn có thể bấm trực tiếp vào phương án (A/B/C/D hoặc a/b/c/d) hoặc sửa ô đáp án trả lời ngắn bên dưới, rồi bấm <b>💾 Lưu đáp án & Chấm lại điểm</b> để cập nhật điểm cho toàn bộ học sinh đã nộp!</div>
       </div>
 
       <div class="card">
@@ -706,10 +708,13 @@
           ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
             const ok = (q.correct_indices || []).includes(oi);
             const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
-            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
+            return `<div class="q-opt ${ok ? 'ok' : ''}" style="cursor:pointer;" title="Bấm để đổi đáp án đúng" onclick="toggleBankAnswer(${i}, ${oi})"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
           }).join('') + '</div>';
         } else {
-          ans = `<div style="margin-top:8px;color:#15803d;font-size:13.5px;">✅ Đáp án đúng: <b>${escapeHtml(q.short_answer || '')}</b></div>`;
+          ans = `<div style="margin-top:8px;color:#15803d;font-size:13.5px;display:flex;align-items:center;gap:8px;">
+            <span>✅ Đáp án đúng:</span>
+            <input type="text" value="${escapeHtml(q.short_answer || '')}" oninput="updateBankShort(${i}, this.value)" style="padding:5px 10px;border:1.5px solid #86efac;border-radius:7px;font-weight:700;width:180px;" />
+          </div>`;
         }
         const exp = q.explanation
           ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"><b>💡 Lời giải:</b> ${escapeHtml(q.explanation)}</div>`
@@ -727,6 +732,91 @@
           delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
           throwOnError: false
         });
+      }
+    }
+
+    function toggleBankAnswer(qIdx, optIdx) {
+      if (!currentBankExam || !currentBankExam.questions) return;
+      const q = currentBankExam.questions[qIdx];
+      if (!q) return;
+      if (q.qtype === 'MCQ') {
+        q.correct_indices = [optIdx];
+      } else if (q.qtype === 'TF') {
+        const cur = new Set(q.correct_indices || []);
+        if (cur.has(optIdx)) cur.delete(optIdx);
+        else cur.add(optIdx);
+        q.correct_indices = Array.from(cur).sort((a, b) => a - b);
+      }
+      renderBankDetail();
+    }
+
+    function updateBankShort(qIdx, val) {
+      if (!currentBankExam || !currentBankExam.questions) return;
+      if (currentBankExam.questions[qIdx]) {
+        currentBankExam.questions[qIdx].short_answer = val;
+      }
+    }
+
+    function renderBankDetail() {
+      const ex = currentBankExam;
+      if (!ex) return;
+      const qs = ex.questions || [];
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const names = { MCQ: 'Phần I • Trắc nghiệm', TF: 'Phần II • Đúng/Sai', BLANK: 'Phần III • Trả lời ngắn' };
+      const container = document.getElementById('bankDetailList');
+
+      container.innerHTML = qs.map((q, i) => {
+        let stem = escapeHtml(q.stem || '');
+        (q.figures || []).forEach((fig, fIdx) => {
+          const m = `[[FIG_${fIdx}]]`;
+          const w = `<div class="tikz-fig">${fig}</div>`;
+          stem = stem.includes(m) ? stem.replace(m, w) : (stem + w);
+        });
+        let ans = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
+            const ok = (q.correct_indices || []).includes(oi);
+            const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}" style="cursor:pointer;" title="Bấm để đổi đáp án đúng" onclick="toggleBankAnswer(${i}, ${oi})"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ans = `<div style="margin-top:8px;color:#15803d;font-size:13.5px;display:flex;align-items:center;gap:8px;">
+            <span>✅ Đáp án đúng:</span>
+            <input type="text" value="${escapeHtml(q.short_answer || '')}" oninput="updateBankShort(${i}, this.value)" style="padding:5px 10px;border:1.5px solid #86efac;border-radius:7px;font-weight:700;width:180px;" />
+          </div>`;
+        }
+        const exp = q.explanation
+          ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"><b>💡 Lời giải:</b> ${escapeHtml(q.explanation)}</div>`
+          : '';
+        return `<div class="q-card">
+          <div style="margin-bottom:6px;"><b style="color:var(--primary);font-size:13.5px;">Câu ${i + 1} (${names[q.qtype] || q.qtype})</b></div>
+          <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${stem}</div>
+          ${ans}
+          ${exp}
+        </div>`;
+      }).join('') || '<div style="color:var(--muted);text-align:center;padding:40px;">Đề chưa có câu hỏi.</div>';
+
+      if (window.renderMathInElement) {
+        renderMathInElement(container, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+    }
+
+    async function saveAndRegrade() {
+      if (!currentBankExam) return;
+      if (!confirm(`Lưu đáp án mới cho đề ${currentBankExam.code} và tự động chấm lại điểm toàn bộ học sinh đã nộp?`)) return;
+      const r = await fetch(`/local/regrade/${encodeURIComponent(currentBankExam.code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questions: currentBankExam.questions || [] })
+      });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`✅ Đã lưu đáp án mới và chấm lại điểm cho ${res.regraded_count} học sinh!\nBạn có thể sang tab Bảng điểm & Excel để xem điểm mới.`);
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi cập nhật đáp án.'));
       }
     }
 
