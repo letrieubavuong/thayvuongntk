@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THẦY VƯƠNG NTK — App Giáo Viên</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    :root {
+      --sidebar: #0f172a;
+      --sidebar-hover: #1e293b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --accent: #7c3aed;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Inter", -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 245px;
+      background: var(--sidebar);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .brand h1 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.4px; }
+    .brand span { font-size: 11px; color: #94a3b8; }
+
+    .nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 11px 12px; margin-bottom: 6px;
+      border: none; border-radius: 10px; background: transparent;
+      color: #cbd5e1; font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-btn.active {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+    }
+
+    .conn-pill {
+      margin-top: auto;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+    .dot.ok { background: #22c55e; }
+    .dot.err { background: #ef4444; }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 26px;
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .page-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 18px; flex-wrap: wrap; gap: 12px;
+    }
+    .page-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: start; }
+    @media (max-width: 1050px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select, textarea {
+      width: 100%; padding: 9px 11px; border: 1.5px solid var(--border);
+      border-radius: 9px; font-size: 13px; background: #fff;
+    }
+    .field input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    textarea { min-height: 180px; font-family: Consolas, monospace; resize: vertical; line-height: 1.45; }
+
+    button.btn {
+      cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--text);
+      padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all 0.15s;
+    }
+    button.btn:hover { background: #f8fafc; }
+    button.btn-primary { background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; border: none; }
+    button.btn-primary:hover { filter: brightness(1.06); }
+    button.btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; border: none; }
+    button.btn-success:hover { filter: brightness(1.06); }
+    button.btn-danger { color: var(--danger); border-color: #fecaca; background: #fff; }
+    button.btn-danger:hover { background: #fef2f2; }
+
+    .status { padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; display: none; line-height: 1.5; }
+    .status.show { display: block; }
+    .status.ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .status.err { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+    .status.info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+
+    .preview-list { max-height: 620px; overflow-y: auto; padding-right: 4px; }
+    .q-card {
+      border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      margin-bottom: 12px; background: #fff;
+    }
+    .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .q-opt { border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+    .q-opt.ok { background: #f0fdf4; border-color: #86efac; font-weight: 600; color: #15803d; }
+
+    .tikz-fig {
+      margin: 8px 0; padding: 8px; border: 1px solid var(--border);
+      border-radius: 8px; display: inline-block; background: #fff; max-width: 100%; overflow-x: auto;
+    }
+    .tikz-fig svg { max-width: 100%; height: auto; display: block; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; background: #f8fafc; }
+    tr.row-warn { background: #fef2f2; }
+    tr.row-done { background: #f0fdf4; }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1; border-radius: 10px; padding: 14px;
+      text-align: center; font-size: 13px; color: var(--muted); cursor: pointer; margin-bottom: 10px;
+      background: #f8fafc; transition: all 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: #eef2ff; color: var(--primary); }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="brand-icon">🎓</div>
+      <div>
+        <h1>THẦY VƯƠNG NTK</h1>
+        <span>Desktop Studio</span>
+      </div>
+    </div>
+
+    <button class="nav-btn active" onclick="switchView('create', this)">📝 Soạn & Xuất bản đề</button>
+    <button class="nav-btn" onclick="switchView('monitor', this)">👁️ Theo dõi trực tiếp</button>
+    <button class="nav-btn" onclick="switchView('scores', this)">📊 Bảng điểm & Excel</button>
+    <button class="nav-btn" onclick="switchView('settings', this)">⚙️ Kết nối Supabase</button>
+
+    <div class="conn-pill" id="connPill">
+      <span class="dot" id="connDot"></span>
+      <span id="connText">Đang kiểm tra...</span>
+    </div>
+  </aside>
+
+  <main>
+    <!-- VIEW 1: CREATE & PUBLISH -->
+    <div id="view-create" class="view active">
+      <div class="page-head">
+        <h2>📝 Soạn & Xuất bản đề thi chuẩn ex_test</h2>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" onclick="parseTex()">🔍 1. Phân tích & Biên dịch TikZ</button>
+          <button class="btn btn-success" onclick="publishExams()">🚀 2. Xuất bản thẳng lên Web</button>
+        </div>
+      </div>
+
+      <div id="createStatus" class="status"></div>
+
+      <div class="grid-2">
+        <!-- Left: Input & Config -->
+        <div>
+          <div class="card">
+            <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+              📂 Bấm chọn hoặc kéo thả file <b>.tex</b> vào đây (tự biên dịch TikZ trên máy)
+              <input type="file" id="fileInput" accept=".tex,.txt" style="display:none" onchange="readTexFile(this.files[0])" />
+            </div>
+            <textarea id="texInput" placeholder="Hoặc dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
+
+            <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:12px;">
+              <div class="field"><label>Tên đề thi</label><input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" /></div>
+              <div class="field"><label>Mã đề (tự sinh nếu trống)</label><input type="text" id="examCode" placeholder="VATLI12" style="text-transform:uppercase;" /></div>
+              <div class="field"><label>Phút</label><input type="number" id="examDuration" value="45" min="1" /></div>
+            </div>
+            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
+            </label>
+          </div>
+
+          <div class="card" id="samplerCard" style="display:none;">
+            <div style="font-size:14px;font-weight:700;margin-bottom:8px;">
+              🎯 Rút trích cấu trúc 10 điểm <span id="bankCounts" style="font-weight:400;color:var(--muted);font-size:12px;"></span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;margin-bottom:10px;">
+              <div class="field" style="margin:0;"><label>TN (0.25đ)</label><input type="number" id="cntMcq" min="0" value="0" oninput="updatePointSummary()" /></div>
+              <div class="field" style="margin:0;"><label>Đ/S (1.0đ)</label><input type="number" id="cntTf" min="0" value="0" oninput="updatePointSummary()" /></div>
+              <div class="field" style="margin:0;"><label>TLN (0.25đ)</label><input type="number" id="cntBlank" min="0" value="0" oninput="updatePointSummary()" /></div>
+              <div class="field" style="margin:0;"><label>Số mã đề</label><input type="number" id="numCodes" min="1" max="20" value="1" oninput="updatePointSummary()" /></div>
+            </div>
+            <div id="pointSummary" style="font-size:12.5px;color:#312e81;background:#eef2ff;padding:8px 12px;border-radius:8px;margin-bottom:10px;"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="shufflePick" checked style="width:auto;" /> Trộn ngẫu nhiên
+              </label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn" id="btnResetExcl" onclick="resetExcluded()" style="display:none;">♻️ Khôi phục (<span id="exclCount">0</span>)</button>
+                <button class="btn" onclick="autoBalance10()">⚖️ Chia chuẩn 10đ</button>
+                <button class="btn btn-primary" onclick="applySample()">🎲 Tạo đề & Xem trước</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live KaTeX + TikZ Preview -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <b style="font-size:14px;">👁️ Xem trước đề thi (<span id="previewCount">0</span> câu)</b>
+            <div id="codeTabs" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+          <div id="previewList" class="preview-list">
+            <div style="color:var(--muted);text-align:center;padding:50px 10px;font-size:13px;">
+              Chọn file <code>.tex</code> bên trái và bấm <b>🔍 1. Phân tích & Biên dịch TikZ</b> để xem trước công thức KaTeX và hình TikZ ngay tại đây.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: LIVE MONITOR -->
+    <div id="view-monitor" class="view">
+      <div class="page-head">
+        <h2>👁️ Theo dõi học sinh làm bài trực tiếp</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="monExamSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;"></select>
+          <button class="btn" onclick="refreshExamList()">🔄 Làm mới DS đề</button>
+          <button class="btn btn-primary" id="btnMonToggle" onclick="toggleMonitor()">▶️ Bắt đầu theo dõi (3s)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="monSummary" style="margin-bottom:12px;font-size:13.5px;font-weight:700;color:#312e81;">Chọn mã đề và bấm Bắt đầu theo dõi.</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Mã HS</th>
+              <th>Họ và tên</th>
+              <th>Lớp</th>
+              <th>Tiến độ</th>
+              <th>Trạng thái</th>
+              <th>Giám sát / Cảnh báo</th>
+              <th>Điểm / 10</th>
+            </tr>
+          </thead>
+          <tbody id="monTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 3: SCORES & EXCEL -->
+    <div id="view-scores" class="view">
+      <div class="page-head">
+        <h2>📊 Bảng điểm & Xuất Excel</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="scoreExamSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;"></select>
+          <button class="btn btn-primary" onclick="loadScores()">📥 Tải bảng điểm</button>
+          <button class="btn btn-success" onclick="exportExcel()">📊 Xuất Excel (.xlsx)</button>
+          <button class="btn btn-danger" onclick="deleteSelectedExam()">🗑️ Xóa đề</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Mã HS</th>
+              <th>Họ và tên</th>
+              <th>Lớp</th>
+              <th>Phần I</th>
+              <th>Phần II</th>
+              <th>Phần III</th>
+              <th>Tổng điểm / 10</th>
+            </tr>
+          </thead>
+          <tbody id="scoreTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 4: SETTINGS -->
+    <div id="view-settings" class="view">
+      <div class="page-head"><h2>⚙️ Kết nối Supabase & Web Vercel</h2></div>
+      <div class="card" style="max-width:680px;">
+        <div id="cfgStatus" class="status"></div>
+        <div class="field"><label>Supabase Project URL</label><input type="text" id="cfgUrl" /></div>
+        <div class="field"><label>Supabase Secret Key (sb_secret_...)</label><input type="password" id="cfgKey" /></div>
+        <div class="field"><label>Link Web Vercel cho học sinh</label><input type="text" id="cfgWeb" /></div>
+        <button class="btn btn-primary" onclick="saveSettings()">💾 Lưu & Kiểm tra kết nối</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let allQuestions = [];
+    let excludedUids = new Set();
+    let examSets = [];
+    let activeSetIdx = 0;
+    let selectedQuestions = [];
+    let monitorTimer = null;
+
+    function switchView(name, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('view-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (name === 'monitor' || name === 'scores') refreshExamList();
+    }
+
+    function showStatus(id, msg, type = 'info') {
+      const el = document.getElementById(id);
+      el.className = `status show ${type}`;
+      el.innerHTML = msg;
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function loadSettings() {
+      const r = await fetch('/local/config');
+      const cfg = await r.json();
+      document.getElementById('cfgUrl').value = cfg.supabase_url || '';
+      document.getElementById('cfgKey').value = cfg.supabase_key || '';
+      document.getElementById('cfgWeb').value = cfg.web_url || '';
+      checkConnection();
+    }
+
+    async function checkConnection() {
+      const dot = document.getElementById('connDot');
+      const txt = document.getElementById('connText');
+      try {
+        const r = await fetch('/local/test-conn');
+        const res = await r.json();
+        if (res.ok) {
+          dot.className = 'dot ok';
+          txt.textContent = 'Đã kết nối Supabase';
+        } else {
+          dot.className = 'dot err';
+          txt.textContent = res.error || 'Chưa kết nối';
+        }
+      } catch (e) {
+        dot.className = 'dot err';
+        txt.textContent = 'Lỗi kết nối';
+      }
+    }
+
+    async function saveSettings() {
+      const payload = {
+        supabase_url: document.getElementById('cfgUrl').value.trim(),
+        supabase_key: document.getElementById('cfgKey').value.trim(),
+        web_url: document.getElementById('cfgWeb').value.trim()
+      };
+      const r = await fetch('/local/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const res = await r.json();
+      if (res.ok) {
+        showStatus('cfgStatus', '✅ Đã lưu và kết nối Supabase thành công!', 'ok');
+        checkConnection();
+      } else {
+        showStatus('cfgStatus', '❌ ' + (res.error || 'Lỗi kết nối.'), 'err');
+        checkConnection();
+      }
+    }
+
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('dragover');
+      if (e.dataTransfer.files.length) readTexFile(e.dataTransfer.files[0]);
+    });
+
+    async function readTexFile(file) {
+      if (!file) return;
+      document.getElementById('texInput').value = await file.text();
+      document.getElementById('examTitle').value = file.name.replace(/\.[^.]+$/, '');
+      parseTex();
+    }
+
+    async function parseTex() {
+      const tex = document.getElementById('texInput').value;
+      if (!tex.trim()) {
+        showStatus('createStatus', 'Vui lòng chọn file .tex hoặc dán mã LaTeX trước.', 'err');
+        return;
+      }
+      showStatus('createStatus', '⏳ Đang lọc tự luận và biên dịch hình TikZ thành SVG (vui lòng đợi vài giây)...', 'info');
+      const r = await fetch('/local/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tex })
+      });
+      const data = await r.json();
+      allQuestions = (data.questions || []).map((q, i) => ({ ...q, _uid: i }));
+      excludedUids.clear();
+      updateExclBtn();
+
+      const mcqs = allQuestions.filter(q => q.qtype === 'MCQ').length;
+      const tfs = allQuestions.filter(q => q.qtype === 'TF').length;
+      const blanks = allQuestions.filter(q => q.qtype === 'BLANK').length;
+      const svgs = allQuestions.reduce((acc, q) => acc + (q.figures || []).length, 0);
+
+      document.getElementById('samplerCard').style.display = 'block';
+      document.getElementById('bankCounts').textContent = `(Kho: ${mcqs} TN | ${tfs} Đ/S | ${blanks} TLN)`;
+      showStatus('createStatus', `✅ Đã phân tích <b>${allQuestions.length}</b> câu (lọc bỏ <b>${data.filtered_essays}</b> câu tự luận, biên dịch <b>${svgs}</b> hình TikZ SVG).`, 'ok');
+      autoBalance10();
+    }
+
+    function autoBalance10() {
+      const avail = allQuestions.filter(q => !excludedUids.has(q._uid));
+      const maxM = avail.filter(q => q.qtype === 'MCQ').length;
+      const maxT = avail.filter(q => q.qtype === 'TF').length;
+      const maxB = avail.filter(q => q.qtype === 'BLANK').length;
+
+      let nTf = Math.min(4, maxT);
+      let rem = Math.round((10.0 - nTf) / 0.25);
+      if (maxM + maxB < rem) {
+        nTf = Math.max(0, Math.min(maxT, Math.floor((10.0 - (maxM + maxB) * 0.25))));
+        rem = Math.round((10.0 - nTf) / 0.25);
+      }
+      let nB = Math.min(6, maxB, rem);
+      let nM = Math.min(maxM, rem - nB);
+      if (nM + nB < rem && maxB > nB) nB = Math.min(maxB, rem - nM);
+
+      document.getElementById('cntMcq').value = nM;
+      document.getElementById('cntTf').value = nTf;
+      document.getElementById('cntBlank').value = nB;
+      applySample();
+    }
+
+    function updatePointSummary() {
+      const nM = parseInt(document.getElementById('cntMcq').value || '0', 10);
+      const nT = parseInt(document.getElementById('cntTf').value || '0', 10);
+      const nB = parseInt(document.getElementById('cntBlank').value || '0', 10);
+      const nC = Math.max(1, parseInt(document.getElementById('numCodes').value || '1', 10));
+      const rawPts = nM * 0.25 + nT * 1.0 + nB * 0.25;
+
+      const avail = allQuestions.filter(q => !excludedUids.has(q._uid));
+      const maxM = avail.filter(q => q.qtype === 'MCQ').length;
+      const maxT = avail.filter(q => q.qtype === 'TF').length;
+      const maxB = avail.filter(q => q.qtype === 'BLANK').length;
+      const maxDisjoint = Math.min(
+        nM > 0 ? Math.floor(maxM / nM) : 99,
+        nT > 0 ? Math.floor(maxT / nT) : 99,
+        nB > 0 ? Math.floor(maxB / nB) : 99
+      );
+      const dStr = maxDisjoint === 99 ? 1 : maxDisjoint;
+      const ptsStr = Math.abs(rawPts - 10) < 1e-6 ? '✅ Đạt chuẩn <b>10.00đ</b>' : `⚖️ Điểm gốc <b>${rawPts.toFixed(2)}đ</b> (tự quy về thang 10)`;
+      const warn = nC > dStr ? ` <span style="color:#dc2626;">(⚠️ Không đủ câu cho ${nC} mã!)</span>` : '';
+      document.getElementById('pointSummary').innerHTML = `${ptsStr} &nbsp;|&nbsp; Tối đa <b>${dStr}</b> mã đề không trùng${warn}`;
+    }
+
+    function pickSubset(arr, shuffle) {
+      const copy = [...arr];
+      if (shuffle) {
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+      }
+      return copy;
+    }
+
+    function applySample() {
+      const shuf = document.getElementById('shufflePick').checked;
+      const nM = parseInt(document.getElementById('cntMcq').value || '0', 10);
+      const nT = parseInt(document.getElementById('cntTf').value || '0', 10);
+      const nB = parseInt(document.getElementById('cntBlank').value || '0', 10);
+      const nC = Math.max(1, parseInt(document.getElementById('numCodes').value || '1', 10));
+
+      const avail = allQuestions.filter(q => !excludedUids.has(q._uid));
+      const pm = pickSubset(avail.filter(q => q.qtype === 'MCQ'), shuf);
+      const pt = pickSubset(avail.filter(q => q.qtype === 'TF'), shuf);
+      const pb = pickSubset(avail.filter(q => q.qtype === 'BLANK'), shuf);
+
+      examSets = [];
+      for (let c = 0; c < nC; c++) {
+        const chunk = [...pm.slice(c*nM, (c+1)*nM), ...pt.slice(c*nT, (c+1)*nT), ...pb.slice(c*nB, (c+1)*nB)];
+        if (chunk.length) examSets.push(chunk);
+      }
+      if (!examSets.length) examSets.push([]);
+      activeSetIdx = 0;
+      selectedQuestions = examSets[0];
+      updatePointSummary();
+      renderCodeTabs();
+      renderPreview();
+    }
+
+    function switchCodeTab(i) {
+      activeSetIdx = i;
+      selectedQuestions = examSets[i] || [];
+      renderCodeTabs();
+      renderPreview();
+    }
+
+    function renderCodeTabs() {
+      const el = document.getElementById('codeTabs');
+      if (examSets.length <= 1) { el.innerHTML = ''; return; }
+      el.innerHTML = examSets.map((s, i) => `
+        <button class="btn ${i === activeSetIdx ? 'btn-primary' : ''}" style="padding:4px 10px;font-size:12px;" onclick="switchCodeTab(${i})">Mã ${i + 1} (${s.length})</button>
+      `).join('');
+    }
+
+    function updateExclBtn() {
+      document.getElementById('exclCount').textContent = excludedUids.size;
+      document.getElementById('btnResetExcl').style.display = excludedUids.size ? 'inline-block' : 'none';
+    }
+
+    function resetExcluded() { excludedUids.clear(); updateExclBtn(); applySample(); }
+
+    function removeSelected(idx) {
+      const rem = selectedQuestions[idx];
+      if (!rem) return;
+      excludedUids.add(rem._uid);
+      updateExclBtn();
+      const used = new Set(examSets.flat().map(q => q._uid));
+      const spares = allQuestions.filter(q => q.qtype === rem.qtype && !excludedUids.has(q._uid) && !used.has(q._uid));
+      if (spares.length) {
+        const shuf = document.getElementById('shufflePick').checked;
+        selectedQuestions[idx] = shuf ? spares[Math.floor(Math.random() * spares.length)] : spares[0];
+      } else {
+        selectedQuestions.splice(idx, 1);
+      }
+      renderPreview();
+    }
+
+    function renderPreview() {
+      const list = document.getElementById('previewList');
+      document.getElementById('previewCount').textContent = selectedQuestions.length;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const names = { MCQ: 'Phần I • Trắc nghiệm', TF: 'Phần II • Đúng/Sai', BLANK: 'Phần III • Trả lời ngắn' };
+
+      list.innerHTML = selectedQuestions.map((q, i) => {
+        let stem = escapeHtml(q.stem);
+        (q.figures || []).forEach((fig, fIdx) => {
+          const m = `[[FIG_${fIdx}]]`;
+          const w = `<div class="tikz-fig">${fig}</div>`;
+          stem = stem.includes(m) ? stem.replace(m, w) : (stem + w);
+        });
+        let ans = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
+            const ok = (q.correct_indices || []).includes(oi);
+            const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✓' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ans = `<div style="margin-top:6px;color:#15803d;font-size:13px;">Đáp án: <b>${escapeHtml(q.short_answer)}</b></div>`;
+        }
+        return `<div class="q-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <b style="color:var(--primary);font-size:13px;">Câu ${i + 1} (${names[q.qtype]})</b>
+            <button class="btn btn-danger" style="padding:3px 9px;font-size:12px;" onclick="removeSelected(${i})">🔄 Bỏ & Đổi câu</button>
+          </div>
+          <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${stem}</div>
+          ${ans}
+        </div>`;
+      }).join('') || '<div style="color:var(--muted);text-align:center;padding:40px;">Chưa có câu hỏi nào.</div>';
+
+      if (window.renderMathInElement) {
+        renderMathInElement(list, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+    }
+
+    async function publishExams() {
+      if (!examSets.length || !examSets[0].length) {
+        showStatus('createStatus', 'Vui lòng phân tích file .tex trước.', 'err');
+        return;
+      }
+      showStatus('createStatus', '⏳ Đang đẩy đề thi lên Supabase...', 'info');
+      const r = await fetch('/local/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          base_code: document.getElementById('examCode').value.trim(),
+          base_title: document.getElementById('examTitle').value.trim(),
+          duration_minutes: parseInt(document.getElementById('examDuration').value || '45', 10),
+          show_explanation: document.getElementById('showExplain').checked,
+          sets: examSets
+        })
+      });
+      const res = await r.json();
+      if (!r.ok || !res.ok) {
+        showStatus('createStatus', '❌ ' + (res.error || 'Lỗi xuất bản.'), 'err');
+        return;
+      }
+      const linksHtml = res.links.map(l => `<b>${l.code}</b>: <a href="${l.url}" target="_blank">${l.url}</a>`).join('<br>');
+      navigator.clipboard.writeText(res.links.map(l => `${l.code}: ${l.url}`).join('\n')).catch(() => {});
+      showStatus('createStatus', `✅ Đã xuất bản thành công (đã copy link):<br>${linksHtml}`, 'ok');
+    }
+
+    async function refreshExamList() {
+      try {
+        const r = await fetch('/local/exams');
+        const data = await r.json();
+        const opts = (data.codes || []).map(c => `<option value="${c}">${c}</option>`).join('');
+        document.getElementById('monExamSelect').innerHTML = opts;
+        document.getElementById('scoreExamSelect').innerHTML = opts;
+      } catch (e) {}
+    }
+
+    function toggleMonitor() {
+      const btn = document.getElementById('btnMonToggle');
+      if (monitorTimer) {
+        clearInterval(monitorTimer);
+        monitorTimer = null;
+        btn.textContent = '▶️ Bắt đầu theo dõi (3s)';
+      } else {
+        fetchMonitor();
+        monitorTimer = setInterval(fetchMonitor, 3000);
+        btn.textContent = '⏸️ Dừng theo dõi';
+      }
+    }
+
+    async function fetchMonitor() {
+      const code = document.getElementById('monExamSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/monitor/${encodeURIComponent(code)}`);
+      const data = await r.json();
+      const sessions = data.sessions || [];
+      const doing = sessions.filter(s => s.status === 'doing').length;
+      const done = sessions.filter(s => s.status === 'submitted').length;
+      document.getElementById('monSummary').textContent = `Mã đề ${code} — Đang làm: ${doing} | Đã nộp: ${done} (cập nhật mỗi 3s)`;
+      document.getElementById('monTableBody').innerHTML = sessions.map(s => {
+        const v = s.violation_count || 0;
+        const idle = s.idle_seconds || 0;
+        const alerts = [];
+        if (v > 0) alerts.push(`🚨 Rời tab: ${v} lần`);
+        if (s.status === 'doing' && idle >= 30) alerts.push(`⚠️ Ngưng thao tác ${idle}s`);
+        const cls = alerts.length ? 'row-warn' : (s.status === 'submitted' ? 'row-done' : '');
+        const sc = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
+        return `<tr class="${cls}">
+          <td><b>${escapeHtml(s.student_id)}</b></td>
+          <td>${escapeHtml(s.student_name)}</td>
+          <td>${escapeHtml(s.student_class)}</td>
+          <td>${s.answered_count || 0}/${s.total_questions || 0}</td>
+          <td>${s.status === 'submitted' ? '✅ Đã nộp' : '🟢 Đang làm'}</td>
+          <td style="font-weight:700;color:${alerts.length ? '#dc2626' : '#16a34a'};">${alerts.join(' | ') || 'Bình thường'}</td>
+          <td><b>${sc}</b></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="7" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+    }
+
+    async function loadScores() {
+      const code = document.getElementById('scoreExamSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/scores/${encodeURIComponent(code)}`);
+      const data = await r.json();
+      document.getElementById('scoreTableBody').innerHTML = (data.submissions || []).map(s => `
+        <tr>
+          <td><b>${escapeHtml(s.student_id || '')}</b></td>
+          <td>${escapeHtml(s.student_name)}</td>
+          <td>${escapeHtml(s.student_class)}</td>
+          <td>${s.part1_score}</td>
+          <td>${s.part2_score}</td>
+          <td>${s.part3_score}</td>
+          <td><b>${s.score}/${s.max_score}</b></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">Chưa có bài nộp nào.</td></tr>';
+    }
+
+    async function exportExcel() {
+      const code = document.getElementById('scoreExamSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/export-excel/${encodeURIComponent(code)}`);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Bang_diem_${code}.xlsx`;
+      a.click();
+    }
+
+    async function deleteSelectedExam() {
+      const code = document.getElementById('scoreExamSelect').value;
+      if (!code || !confirm(`Xóa đề ${code} khỏi Supabase?`)) return;
+      await fetch(`/local/exams/${encodeURIComponent(code)}`, { method: 'DELETE' });
+      refreshExamList();
+    }
+
+    loadSettings();
+  </script>
+</body>
+</html>
