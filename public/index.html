@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phòng Thi Online - ex_test</title>
+  <title>THẦY VƯƠNG NTK — Phòng Thi Online</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -16,151 +16,361 @@
       --muted: #64748b;
       --primary: #4f46e5;
       --primary-hover: #4338ca;
+      --accent: #7c3aed;
       --success: #16a34a;
       --success-bg: #f0fdf4;
       --danger: #dc2626;
       --danger-bg: #fef2f2;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
     header {
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 24px;
+      background: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+      color: #fff;
+      padding: 14px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
+      box-shadow: 0 4px 16px rgba(49, 46, 129, 0.22);
     }
-    header h1 { margin: 0; font-size: 17px; font-weight: 700; }
-    a { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 13px; }
-    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      backdrop-filter: blur(6px);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    #headerInfo {
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    #headerInfo:empty { display: none; }
+    .nav-link {
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 7px 13px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      transition: background 0.15s;
+    }
+    .nav-link:hover { background: rgba(255, 255, 255, 0.26); }
+
+    .container { max-width: 1160px; margin: 26px auto; padding: 0 18px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 16px;
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
     }
-    .entry-box { max-width: 460px; margin: 48px auto; }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--muted); }
+
+    .entry-box {
+      max-width: 480px;
+      margin: 42px auto;
+      padding: 28px;
+      border-top: 4px solid var(--primary);
+    }
+    .entry-title {
+      margin: 0 0 6px;
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .entry-desc {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .field { margin-bottom: 15px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
     .field input {
-      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 14px;
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
     }
     button {
-      cursor: pointer; border: 1px solid var(--border); background: var(--card);
-      color: var(--text); padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.15s;
     }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); width: 100%; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-submit { background: var(--success); color: #fff; border-color: var(--success); width: 100%; }
+    button:hover { background: #f8fafc; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      border: none;
+      width: 100%;
+      padding: 12px 18px;
+      font-size: 15px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-submit {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      border: none;
+      width: 100%;
+      padding: 12px 18px;
+      font-size: 15px;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+    }
+    .btn-submit:hover { filter: brightness(1.06); }
 
-    .exam-layout { display: grid; grid-template-columns: 1fr 270px; gap: 20px; align-items: start; }
-    @media (max-width: 860px) { .exam-layout { grid-template-columns: 1fr; } }
+    .exam-layout { display: grid; grid-template-columns: 1fr 290px; gap: 20px; align-items: start; }
+    @media (max-width: 880px) { .exam-layout { grid-template-columns: 1fr; } }
 
-    .sidebar { position: sticky; top: 72px; }
+    .sidebar { position: sticky; top: 82px; padding: 18px; }
     .timer {
-      font-size: 26px; font-weight: 800; text-align: center;
-      color: var(--primary); padding: 10px; background: #eef2ff; border-radius: 10px; margin-bottom: 14px;
+      font-size: 30px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--primary);
+      padding: 12px;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-variant-numeric: tabular-nums;
     }
-    .timer.low { color: var(--danger); background: var(--danger-bg); }
+    .timer.low { color: var(--danger); background: var(--danger-bg); border-color: #fecaca; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+
+    .progress-wrap { margin-bottom: 14px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+    .progress-bar { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--success)); transition: width 0.25s; }
+
     .nav-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 16px; }
     .nav-btn {
-      padding: 7px 0; font-size: 13px; border-radius: 6px; text-align: center;
-      border: 1px solid var(--border); background: #fff; cursor: pointer;
+      padding: 7px 0;
+      font-size: 13px;
+      border-radius: 8px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.12s;
     }
-    .nav-btn.done { background: #dbeafe; border-color: #93c5fd; color: #1e40af; font-weight: 700; }
+    .nav-btn:hover { border-color: var(--primary); }
+    .nav-btn.done { background: #dbeafe; border-color: #60a5fa; color: #1e40af; font-weight: 700; }
 
-    .q-title { font-weight: 700; font-size: 14px; color: var(--primary); margin-bottom: 8px; }
-    .q-stem { font-size: 15px; line-height: 1.65; margin-bottom: 14px; white-space: pre-wrap; }
+    .q-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .q-num { font-weight: 800; font-size: 15px; color: var(--text); }
+    .q-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .badge-MCQ { background: #dbeafe; color: #1e40af; }
+    .badge-TF { background: #f3e8ff; color: #6b21a8; }
+    .badge-BLANK { background: #fef3c7; color: #92400e; }
 
-    .opt-list { display: flex; flex-direction: column; gap: 8px; }
+    .q-stem { font-size: 15px; line-height: 1.7; margin-bottom: 14px; white-space: pre-wrap; }
+
+    .opt-list { display: flex; flex-direction: column; gap: 9px; }
     .opt-row {
-      display: flex; align-items: flex-start; gap: 10px;
-      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.12s;
     }
-    .opt-row:hover { background: #f8fafc; }
-    .opt-row.selected { background: #eef2ff; border-color: var(--primary); }
+    .opt-row:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .opt-row.selected { background: #eef2ff; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1); }
     .opt-row.correct { background: var(--success-bg); border-color: #86efac; }
     .opt-row.wrong { background: var(--danger-bg); border-color: #fca5a5; }
 
     .tf-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: #fff;
     }
     .tf-btns { display: flex; gap: 6px; flex-shrink: 0; }
-    .tf-btn { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+    .tf-btn { padding: 7px 14px; font-size: 13px; border-radius: 8px; }
     .tf-btn.active-true { background: var(--success); color: #fff; border-color: var(--success); }
     .tf-btn.active-false { background: var(--danger); color: #fff; border-color: var(--danger); }
 
     .blank-input {
-      width: 240px; max-width: 100%; padding: 10px 12px; font-size: 15px;
-      border: 2px solid var(--border); border-radius: 8px;
+      width: 280px;
+      max-width: 100%;
+      padding: 11px 14px;
+      font-size: 15px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
     }
+    .blank-input:focus { outline: none; border-color: var(--primary); }
+
     .score-banner {
-      text-align: center; padding: 24px; background: linear-gradient(135deg, #eef2ff, #f0fdf4);
-      border: 1px solid #c7d2fe; border-radius: 12px; margin-bottom: 20px;
+      text-align: center;
+      padding: 28px;
+      background: linear-gradient(135deg, #eef2ff 0%, #f0fdf4 100%);
+      border: 1px solid #c7d2fe;
+      border-radius: 16px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
     }
-    .score-big { font-size: 40px; font-weight: 800; color: var(--primary); }
+    .score-big { font-size: 44px; font-weight: 900; color: var(--primary); margin: 6px 0; }
+    .score-parts {
+      display: inline-flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(255,255,255,0.85);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      margin-top: 8px;
+      border: 1px solid #e2e8f0;
+    }
     .explain-box {
-      margin-top: 12px; padding: 10px 14px; background: #fffbeb;
-      border: 1px solid #fde68a; border-radius: 8px; font-size: 14px; line-height: 1.6;
+      margin-top: 12px;
+      padding: 12px 15px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.65;
     }
     .tikz-fig {
       margin: 12px 0;
-      padding: 10px;
+      padding: 12px;
       background: #fff;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       display: inline-block;
       max-width: 100%;
       overflow-x: auto;
     }
     .tikz-fig svg { max-width: 100%; height: auto; display: block; }
-    .err-msg { color: var(--danger); font-size: 13px; margin-top: 8px; text-align: center; }
+    .err-msg { color: var(--danger); font-size: 13px; margin-top: 10px; text-align: center; font-weight: 600; }
   </style>
 </head>
 <body>
   <header>
-    <h1>📝 Phòng Thi Online</h1>
-    <div id="headerInfo" style="font-size:13px;color:var(--muted);"></div>
-    <a href="/admin.html">👨‍🏫 Trang Giáo viên</a>
+    <div class="brand">
+      <div class="brand-logo">🎓</div>
+      <div>
+        <h1>THẦY VƯƠNG NTK</h1>
+        <div class="brand-sub">Hệ thống thi trắc nghiệm trực tuyến chuẩn GDPT 2018</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="headerInfo"></div>
+      <a class="nav-link" href="/admin.html">👨‍🏫 Trang Giáo viên</a>
+    </div>
   </header>
 
   <div class="container">
     <!-- Step 1: Join Exam -->
     <div id="joinView" class="card entry-box">
-      <h2 style="margin-top:0;font-size:19px;">Vào phòng thi</h2>
-      <div id="codeBanner" style="display:none;background:#eef2ff;color:#312e81;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:12px;"></div>
+      <h2 class="entry-title">Vào phòng thi</h2>
+      <p class="entry-desc">Nhập thông tin học sinh để bắt đầu làm bài. Mỗi học sinh có mã ID riêng để tránh trùng lặp.</p>
+
+      <div id="codeBanner" style="display:none;background:#eef2ff;color:#312e81;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:700;margin-bottom:14px;border:1px solid #c7d2fe;"></div>
+
       <div class="field" id="codeField">
         <label>Mã đề thi</label>
         <input type="text" id="examCode" placeholder="Ví dụ: TOAN12" style="text-transform:uppercase;" />
       </div>
       <div class="field">
-        <label>Mã học sinh (ID riêng chống trùng lặp)</label>
+        <label>Mã học sinh (ID riêng)</label>
         <div style="display:flex;gap:8px;">
-          <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;" />
-          <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 10px;">🔄 Đổi ID</button>
+          <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;background:#f8fafc;" />
+          <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 12px;">🔄 Đổi ID</button>
         </div>
       </div>
       <div class="field">
         <label>Họ và tên học sinh</label>
-        <input type="text" id="studentName" placeholder="Nguyễn Văn A" />
+        <input type="text" id="studentName" placeholder="Ví dụ: Nguyễn Văn An" />
       </div>
       <div class="field">
         <label>Lớp</label>
-        <input type="text" id="studentClass" placeholder="12A1" />
+        <input type="text" id="studentClass" placeholder="Ví dụ: 12A1" />
       </div>
-      <button class="btn-primary" onclick="startExam()">Bắt đầu làm bài</button>
+      <button class="btn-primary" onclick="startExam()">🚀 Bắt đầu làm bài</button>
       <div id="joinErr" class="err-msg"></div>
     </div>
 
@@ -170,9 +380,16 @@
         <div id="questionsContainer"></div>
         <div class="card sidebar">
           <div id="timerBox" class="timer">00:00</div>
+          <div class="progress-wrap">
+            <div class="progress-label">
+              <span>Tiến độ làm bài</span>
+              <span id="progressText">0/0</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          </div>
           <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;">DANH SÁCH CÂU HỎI</div>
           <div id="navGrid" class="nav-grid"></div>
-          <button class="btn-submit" onclick="submitExam(false)">Nộp bài</button>
+          <button class="btn-submit" onclick="submitExam(false)">✅ Nộp bài thi</button>
         </div>
       </div>
     </div>
@@ -184,7 +401,7 @@
   <script>
     let currentExam = null;
     let currentStudentId = '';
-    let answers = {}; // idx -> val
+    let answers = {};
     let timerInterval = null;
     let heartbeatInterval = null;
     let remainingSec = 0;
@@ -213,7 +430,6 @@
 
     initStudentId();
 
-    // Auto-fill ?code= from URL and hide manual code box
     const params = new URLSearchParams(location.search);
     if (params.get('code')) {
       const urlCode = params.get('code').trim().toUpperCase();
@@ -221,7 +437,7 @@
       document.getElementById('codeField').style.display = 'none';
       const banner = document.getElementById('codeBanner');
       banner.style.display = 'block';
-      banner.textContent = `📌 Đề thi: ${urlCode}`;
+      banner.textContent = `📌 Đang vào mã đề: ${urlCode}`;
     }
 
     function escapeHtml(s) {
@@ -266,6 +482,14 @@
       return c;
     }
 
+    function updateProgressUI() {
+      if (!currentExam) return;
+      const done = countAnswered();
+      const total = currentExam.questions.length;
+      document.getElementById('progressText').textContent = `${done}/${total}`;
+      document.getElementById('progressFill').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+    }
+
     async function sendHeartbeat() {
       if (!currentExam || !currentStudentId) return;
       try {
@@ -295,9 +519,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ student_id: sid, student_name: name, student_class: sclass })
       });
-      const jdata = await jr.json().catch(() => ({}));
+      const jtext = await jr.text();
+      let jdata = {};
+      try { jdata = JSON.parse(jtext); } catch (e) {}
       if (!jr.ok) {
-        errEl.textContent = jdata.detail || 'Không thể vào phòng thi.';
+        errEl.textContent = jdata.detail || jtext || 'Không thể vào phòng thi.';
         return;
       }
 
@@ -305,19 +531,22 @@
       localStorage.setItem('ex_test_student_id', currentStudentId);
 
       const r = await fetch(`/api/exams/${encodeURIComponent(code)}`);
+      const rtext = await r.text();
+      let rdata = {};
+      try { rdata = JSON.parse(rtext); } catch (e) {}
       if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        errEl.textContent = d.detail || 'Không tìm thấy mã đề thi.';
+        errEl.textContent = rdata.detail || 'Không tìm thấy mã đề thi.';
         return;
       }
 
-      currentExam = await r.json();
+      currentExam = rdata;
       answers = {};
       document.getElementById('joinView').style.display = 'none';
       document.getElementById('examView').style.display = 'block';
-      document.getElementById('headerInfo').textContent = `${currentExam.title} | ${name} (${currentStudentId})`;
+      document.getElementById('headerInfo').textContent = `${currentExam.title} • ${name} (${currentStudentId})`;
 
       renderQuestions();
+      updateProgressUI();
       startTimer(currentExam.duration_minutes * 60);
       heartbeatInterval = setInterval(sendHeartbeat, 10000);
     }
@@ -368,19 +597,22 @@
             </div>
           `).join('');
         } else {
-          body = `<input class="blank-input" type="text" placeholder="Nhập đáp án..." oninput="setBlank(${idx}, this.value)" />`;
+          body = `<input class="blank-input" type="text" placeholder="Nhập đáp án của bạn..." oninput="setBlank(${idx}, this.value)" />`;
         }
 
-        const typeLabel = q.qtype === 'MCQ' ? 'Phần I - Trắc nghiệm' : (q.qtype === 'TF' ? 'Phần II - Đúng/Sai' : 'Phần III - Trả lời ngắn');
+        const typeLabel = q.qtype === 'MCQ' ? 'Phần I • Trắc nghiệm' : (q.qtype === 'TF' ? 'Phần II • Đúng/Sai' : 'Phần III • Trả lời ngắn');
         return `<div class="card" id="qcard-${idx}">
-          <div class="q-title">Câu ${idx + 1} (${typeLabel})</div>
+          <div class="q-header">
+            <span class="q-num">Câu ${idx + 1}</span>
+            <span class="q-badge badge-${q.qtype}">${typeLabel}</span>
+          </div>
           <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
           ${body}
         </div>`;
       }).join('');
 
       document.getElementById('navGrid').innerHTML = currentExam.questions.map((_, idx) => `
-        <div class="nav-btn" id="nav-${idx}" onclick="document.getElementById('qcard-${idx}').scrollIntoView({behavior:'smooth'})">${idx + 1}</div>
+        <div class="nav-btn" id="nav-${idx}" onclick="document.getElementById('qcard-${idx}').scrollIntoView({behavior:'smooth', block:'center'})">${idx + 1}</div>
       `).join('');
 
       renderMath(container);
@@ -394,6 +626,7 @@
         document.getElementById(`rad-${qIdx}-${i}`).checked = (i === oIdx);
       });
       document.getElementById(`nav-${qIdx}`).classList.add('done');
+      updateProgressUI();
     }
 
     function selectTf(qIdx, sIdx, val) {
@@ -403,11 +636,13 @@
       if (answers[qIdx].some(v => v !== null)) {
         document.getElementById(`nav-${qIdx}`).classList.add('done');
       }
+      updateProgressUI();
     }
 
     function setBlank(qIdx, val) {
       answers[qIdx] = val;
       document.getElementById(`nav-${qIdx}`).classList.toggle('done', val.trim().length > 0);
+      updateProgressUI();
     }
 
     async function submitExam(auto = false) {
@@ -463,12 +698,15 @@
             </div>`;
           }).join('');
         } else {
-          detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> | Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
+          detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
         }
 
-        const expHtml = item.explanation ? `<div class="explain-box"><b>Lời giải:</b><br>${escapeHtml(item.explanation)}</div>` : '';
+        const expHtml = item.explanation ? `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${escapeHtml(item.explanation)}</div>` : '';
         return `<div class="card">
-          <div class="q-title">Câu ${idx + 1} — Điểm: ${item.earned}/${item.max}</div>
+          <div class="q-header">
+            <span class="q-num">Câu ${idx + 1}</span>
+            <span class="q-badge" style="background:${item.is_correct ? '#dcfce7' : '#f1f5f9'};color:${item.is_correct ? '#15803d' : '#475569'};">Điểm: ${item.earned} / ${item.max}</span>
+          </div>
           <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
           <div class="opt-list">${detail}</div>
           ${expHtml}
@@ -477,12 +715,12 @@
 
       rv.innerHTML = `
         <div class="score-banner">
-          <div style="font-size:14px;color:var(--muted);">KẾT QUẢ BÀI THI</div>
+          <div style="font-size:13px;font-weight:700;color:var(--muted);letter-spacing:0.5px;">KẾT QUẢ BÀI THI — THẦY VƯƠNG NTK</div>
           <div class="score-big">${res.score} / ${res.max_score} điểm</div>
-          <div style="margin-top:8px;font-size:14px;">
-            Phần I: <b>${res.part1_score}đ</b> &nbsp;|&nbsp;
-            Phần II: <b>${res.part2_score}đ</b> &nbsp;|&nbsp;
-            Phần III: <b>${res.part3_score}đ</b>
+          <div class="score-parts">
+            <span>Phần I: <b>${res.part1_score}đ</b></span>
+            <span>Phần II: <b>${res.part2_score}đ</b></span>
+            <span>Phần III: <b>${res.part3_score}đ</b></span>
           </div>
         </div>
         ${reviewHtml}

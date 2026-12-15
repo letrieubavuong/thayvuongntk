@@ -3,63 +3,117 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Giáo viên - Quản lý Đề thi ex_test</title>
+  <title>THẦY VƯƠNG NTK — Quản lý Đề thi</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
     :root {
-      --bg: #f8fafc;
+      --bg: #f1f5f9;
       --card: #ffffff;
       --border: #e2e8f0;
       --text: #0f172a;
       --muted: #64748b;
       --primary: #4f46e5;
       --primary-hover: #4338ca;
+      --accent: #7c3aed;
       --success: #16a34a;
       --danger: #dc2626;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
     header {
-      background: var(--card); border-bottom: 1px solid var(--border);
-      padding: 12px 24px; display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 60%, #7c3aed 100%);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 16px rgba(30, 27, 75, 0.22);
     }
-    header h1 { margin: 0; font-size: 17px; font-weight: 700; }
-    a { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 13px; }
-    .container { max-width: 1360px; margin: 20px auto; padding: 0 20px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-    .login-box { max-width: 400px; margin: 60px auto; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; }
-    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 19px;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; opacity: 0.85; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nav-link {
+      color: #fff; text-decoration: none; font-weight: 600; font-size: 13px;
+      padding: 7px 13px; border-radius: 8px; background: rgba(255,255,255,0.16);
+    }
+    .nav-link:hover { background: rgba(255,255,255,0.28); }
+
+    .container { max-width: 1420px; margin: 22px auto; padding: 0 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow);
+    }
+    .login-box { max-width: 420px; margin: 60px auto; padding: 28px; border-top: 4px solid var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
     .field input, textarea {
-      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+      width: 100%; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 13px;
+      transition: border-color 0.15s;
     }
-    textarea { min-height: 260px; font-family: Consolas, monospace; resize: vertical; }
+    .field input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    textarea { min-height: 240px; font-family: Consolas, monospace; resize: vertical; line-height: 1.5; }
+
     button {
       cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
-      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 600; transition: all 0.15s;
     }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
-    .btn-danger { color: var(--danger); border-color: #fecaca; }
+    button:hover { background: #f8fafc; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--accent)); color: #fff; border: none; }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; border: none; }
+    .btn-success:hover { filter: brightness(1.06); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: #fff; }
+    .btn-danger:hover { background: #fef2f2; }
+
+    .guide-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px;
+    }
+    @media (max-width: 980px) { .guide-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .guide-grid { grid-template-columns: 1fr; } }
+    .guide-step {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12.5px; line-height: 1.55;
+    }
+    .guide-step .step-num {
+      display: inline-block; background: var(--primary); color: #fff; font-weight: 800;
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px;
+    }
+
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; }
-    .q-preview { max-height: 600px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: #fff; }
-    .q-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; background: #fff; }
+    th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+
+    .q-preview { max-height: 620px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc; }
+    .q-item { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; font-size: 13.5px; background: #fff; }
     .q-item:last-child { margin-bottom: 0; }
-    .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     @media (max-width: 640px) { .q-opts { grid-template-columns: 1fr; } }
-    .q-opt { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+    .q-opt { border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; }
     .q-opt.ok { background: #f0fdf4; border-color: #86efac; font-weight: 600; color: #15803d; }
+
     .sampler-box {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; margin-top: 12px; display: none;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-top: 14px; display: none;
     }
-    .status { padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; display: none; }
+    .status { padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; display: none; line-height: 1.5; }
     .status.show { display: block; }
     .status.ok { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
     .status.err { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
@@ -67,34 +121,74 @@
 </head>
 <body>
   <header>
-    <h1>👨‍🏫 Quản lý Đề thi Online (ex_test)</h1>
-    <a href="/">📝 Sang trang Học sinh</a>
+    <div class="brand">
+      <div class="brand-logo">👨‍🏫</div>
+      <div>
+        <h1>THẦY VƯƠNG NTK — QUẢN LÝ ĐỀ THI</h1>
+        <div class="brand-sub">Soạn đề chuẩn ex_test • Chấm điểm thang 10 • Theo dõi trực tiếp</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" onclick="toggleGuide()" style="background:rgba(255,255,255,0.16);color:#fff;border:none;">📖 Hướng dẫn thao tác</button>
+      <a class="nav-link" href="/">📝 Sang trang Học sinh</a>
+    </div>
   </header>
 
   <div class="container">
     <!-- Admin Login -->
     <div id="loginBox" class="card login-box">
-      <h2 style="margin-top:0;font-size:18px;">Đăng nhập Giáo viên</h2>
+      <h2 style="margin:0 0 6px;font-size:20px;font-weight:800;">Đăng nhập Giáo viên</h2>
+      <p style="margin:0 0 16px;font-size:13px;color:var(--muted);">Nhập mật khẩu quản trị để tạo đề, chia mã đề và theo dõi học sinh.</p>
       <div class="field">
-        <label>Mật khẩu giáo viên (mặc định: 123456)</label>
-        <input type="password" id="adminPass" value="123456" />
+        <label>Mật khẩu giáo viên</label>
+        <input type="password" id="adminPass" value="123456" onkeydown="if(event.key==='Enter')login()" />
       </div>
-      <button class="btn-primary" style="width:100%;" onclick="login()">Đăng nhập</button>
-      <div id="loginErr" style="color:var(--danger);font-size:13px;margin-top:8px;"></div>
+      <button class="btn-primary" style="width:100%;padding:11px;" onclick="login()">🔓 Đăng nhập hệ thống</button>
+      <div id="loginErr" style="color:var(--danger);font-size:13px;margin-top:10px;font-weight:600;"></div>
     </div>
 
     <!-- Main Dashboard -->
     <div id="dashView" style="display:none;">
+      <!-- Detailed Teacher Guide -->
+      <div id="guideCard" class="card" style="border-left:4px solid var(--primary);">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="font-size:15px;">📖 Hướng dẫn thao tác nhanh cho Giáo viên</b>
+          <button type="button" onclick="toggleGuide()" style="padding:4px 10px;font-size:12px;">Thu gọn</button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-step">
+            <div class="step-num">Bước 1 • Nạp đề</div><br>
+            Chọn file <code>.tex</code> chuẩn <code>ex_test</code> hoặc dán code LaTeX rồi bấm <b>🔍 1. Phân tích file .tex</b>.<br>
+            <i>Mẹo hình TikZ:</i> Nếu đề có hình TikZ và bạn đang dùng web Vercel, hãy chạy <code>start_local.bat</code> trên máy để biên dịch SVG → bấm <b>📥 Tải .json</b> → nạp file <code>.json</code> đó lên đây.
+          </div>
+          <div class="guide-step">
+            <div class="step-num">Bước 2 • Lọc & Chia 10đ</div><br>
+            Hệ thống tự động bỏ câu tự luận và giữ lại <code>\choice</code> (0.25đ), <code>\choiceTF</code> (0.1–0.25–0.5–1.0đ), <code>\shortans</code> (0.25đ).<br>
+            Bấm <b>⚖️ Chia chuẩn 10đ</b> hoặc tự nhập số câu và số mã đề (không trùng câu).
+          </div>
+          <div class="guide-step">
+            <div class="step-num">Bước 3 • Duyệt & Đổi câu</div><br>
+            Kiểm tra công thức KaTeX và hình vẽ ở khung <b>Xem trước đề thi</b> bên dưới.<br>
+            Nếu không ưng câu nào, bấm <b>🔄 Bỏ & Đổi câu khác</b> — hệ thống tự lấy câu cùng dạng thay thế để giữ nguyên cấu trúc đề.
+          </div>
+          <div class="guide-step">
+            <div class="step-num">Bước 4 • Thi & Theo dõi</div><br>
+            Bấm <b>🚀 2. Xuất bản đề thi</b> và copy link gửi học sinh.<br>
+            Bấm <b>👁️ Theo dõi</b> để xem học sinh đang làm theo thời gian thực, và bấm <b>📊 Điểm → 📥 Tải CSV</b> để xuất bảng điểm Excel.
+          </div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <!-- Create Exam -->
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <b>Tạo đề thi mới từ ex_test</b>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <b style="font-size:15px;">📝 Tạo & Rút trích đề thi</b>
             <button onclick="loadSample()">✨ Nạp mẫu thử</button>
           </div>
 
           <div class="field">
-            <label>Chọn file .tex hoặc file .json đã biên dịch TikZ (hoặc dán code LaTeX vào ô dưới)</label>
+            <label>Chọn file .tex hoặc file .json đã biên dịch TikZ</label>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <input type="file" accept=".tex,.txt,.json" onchange="readTexOrJsonFile(this.files[0])" style="flex:1;" />
               <button type="button" id="btnExportJson" onclick="exportParsedJson()" style="display:none;">📥 Tải .json (có hình TikZ)</button>
@@ -102,14 +196,14 @@
           </div>
           <textarea id="texInput" placeholder="Dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
 
-          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px;">
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:12px;">
             <div class="field">
               <label>Tên đề thi</label>
-              <input type="text" id="examTitle" value="Đề kiểm tra Toán 12" />
+              <input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" />
             </div>
             <div class="field">
               <label>Mã đề (để trống tự sinh)</label>
-              <input type="text" id="examCode" placeholder="TOAN12" style="text-transform:uppercase;" />
+              <input type="text" id="examCode" placeholder="VATLI12" style="text-transform:uppercase;" />
             </div>
             <div class="field">
               <label>Thời gian (phút)</label>
@@ -124,18 +218,18 @@
 
           <div id="createStatus" class="status"></div>
 
-          <div style="display:flex;gap:10px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn-primary" onclick="parsePreview()">🔍 1. Phân tích file .tex</button>
             <button class="btn-success" onclick="publishExam()">🚀 2. Xuất bản đề thi</button>
           </div>
 
           <!-- Sampler Box -->
           <div id="samplerBox" class="sampler-box">
-            <div style="font-size:13px;font-weight:700;margin-bottom:6px;">
-              🎯 Chọn số lượng câu cho đề thi
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">
+              🎯 Chọn số lượng câu cho mỗi mã đề
               <span id="bankCounts" style="font-weight:400;color:var(--muted);margin-left:6px;"></span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
               <div class="field" style="margin:0;">
                 <label>Trắc nghiệm (0.25đ)</label>
                 <input type="number" id="cntMcq" min="0" value="0" oninput="updatePointPreview()" />
@@ -153,7 +247,7 @@
                 <input type="number" id="numCodes" min="1" max="20" value="1" oninput="updatePointPreview()" />
               </div>
             </div>
-            <div id="pointSummary" style="font-size:12px;color:#312e81;background:#eef2ff;padding:6px 10px;border-radius:6px;margin-bottom:8px;"></div>
+            <div id="pointSummary" style="font-size:12.5px;color:#312e81;background:#eef2ff;padding:8px 12px;border-radius:8px;margin-bottom:10px;border:1px solid #c7d2fe;"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
                 <input type="checkbox" id="shufflePick" checked style="width:auto;" /> Trộn ngẫu nhiên
@@ -172,7 +266,7 @@
         <div>
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <b>Danh sách đề thi đã tạo</b>
+              <b style="font-size:15px;">📚 Danh sách đề thi đã xuất bản</b>
               <button onclick="loadExams()">🔄 Làm mới</button>
             </div>
             <table>
@@ -188,7 +282,7 @@
             </table>
           </div>
 
-          <div class="card" id="monitorCard" style="display:none;">
+          <div class="card" id="monitorCard" style="display:none;border-left:4px solid #16a34a;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
               <div>
                 <b>👁️ Theo dõi trực tiếp: <span id="monCode"></span></b>
@@ -211,9 +305,9 @@
             </table>
           </div>
 
-          <div class="card" id="subsCard" style="display:none;">
+          <div class="card" id="subsCard" style="display:none;border-left:4px solid var(--primary);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <b>Bảng điểm đề: <span id="subsCode"></span></b>
+              <b>📊 Bảng điểm đề: <span id="subsCode"></span></b>
               <button onclick="exportCsv()">📥 Tải CSV</button>
             </div>
             <table>
@@ -235,8 +329,8 @@
 
       <!-- Full Exam Preview Card -->
       <div class="card" id="previewCard" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-          <b>👁️ Xem trước đề thi sẽ xuất bản (<span id="previewCount">0</span> câu)</b>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <b style="font-size:15px;">👁️ Xem trước đề thi sẽ xuất bản (<span id="previewCount">0</span> câu)</b>
           <div id="codeTabs" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
         </div>
         <div id="previewArea" class="q-preview"></div>
@@ -247,12 +341,17 @@
   <script>
     let adminPass = '';
     let allParsedQuestions = [];
-    let examSets = []; // Array of question arrays (1 per exam code)
+    let examSets = [];
     let activeSetIdx = 0;
     let selectedQuestions = [];
     let excludedUids = new Set();
     let currentSubs = [];
     let currentSubsCode = '';
+
+    function toggleGuide() {
+      const g = document.getElementById('guideCard');
+      g.style.display = g.style.display === 'none' ? 'block' : 'none';
+    }
 
     function escapeHtml(s) {
       return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -389,10 +488,8 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       const maxTf = avail.filter(q => q.qtype === 'TF').length;
       const maxBlank = avail.filter(q => q.qtype === 'BLANK').length;
 
-      // Target: TF (1.0đ) + MCQ (0.25đ) + BLANK (0.25đ) = 10.0đ
       let nTf = Math.min(4, maxTf);
       let remUnits = Math.round((10.0 - nTf * 1.0) / 0.25);
-      // Adjust if MCQ + BLANK bank is smaller than remUnits
       if (maxMcq + maxBlank < remUnits) {
         nTf = Math.min(maxTf, Math.floor((10.0 - (maxMcq + maxBlank) * 0.25) / 1.0));
         nTf = Math.max(0, nTf);
@@ -471,6 +568,7 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       document.getElementById('cntMcq').value = mcqs.length;
       document.getElementById('cntTf').value = tfs.length;
       document.getElementById('cntBlank').value = blanks.length;
+      document.getElementById('numCodes').value = 1;
       document.getElementById('shufflePick').checked = false;
       applySample();
     }
@@ -518,7 +616,7 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
         return;
       }
       tabs.innerHTML = examSets.map((s, i) => `
-        <button type="button" onclick="switchCodeTab(${i})" class="${i === activeSetIdx ? 'btn-primary' : ''}" style="padding:4px 10px;font-size:12px;">
+        <button type="button" onclick="switchCodeTab(${i})" class="${i === activeSetIdx ? 'btn-primary' : ''}" style="padding:5px 12px;font-size:12px;">
           Mã đề ${i + 1} (${s.length} câu)
         </button>
       `).join('');
@@ -530,7 +628,6 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       excludedUids.add(removed._uid);
       updateExclBtn();
 
-      // Exclude UIDs used across ALL examSets so multi-code non-overlap stays intact
       const usedUids = new Set(examSets.flat().map(q => q._uid));
       const spares = allParsedQuestions.filter(
         q => q.qtype === removed.qtype && !excludedUids.has(q._uid) && !usedUids.has(q._uid)
@@ -555,13 +652,13 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
       card.style.display = 'block';
 
       const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const typeNames = { MCQ: 'Phần I - Trắc nghiệm', TF: 'Phần II - Đúng/Sai', BLANK: 'Phần III - Trả lời ngắn' };
+      const typeNames = { MCQ: 'Phần I • Trắc nghiệm', TF: 'Phần II • Đúng/Sai', BLANK: 'Phần III • Trả lời ngắn' };
 
       area.innerHTML = selectedQuestions.map((q, i) => {
         let stemHtml = escapeHtml(q.stem);
         (q.figures || []).forEach((fig, fIdx) => {
           const marker = `[[FIG_${fIdx}]]`;
-          const wrapped = `<div style="margin:8px 0;padding:6px;border:1px solid #e2e8f0;border-radius:6px;display:inline-block;background:#fff;">${fig}</div>`;
+          const wrapped = `<div style="margin:8px 0;padding:8px;border:1px solid #e2e8f0;border-radius:8px;display:inline-block;background:#fff;">${fig}</div>`;
           stemHtml = stemHtml.includes(marker) ? stemHtml.replace(marker, wrapped) : (stemHtml + wrapped);
         });
 
@@ -577,11 +674,11 @@ Giá trị nhỏ nhất của hàm số $y = x^2 + 2$ trên $\\mathbb{R}$ bằng
         }
 
         return `<div class="q-item">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <b style="color:var(--primary);">Câu ${i + 1} (${typeNames[q.qtype] || q.qtype})</b>
-            <button class="btn-danger" style="padding:3px 8px;font-size:12px;" onclick="removeSelected(${i})">🔄 Bỏ & Đổi câu khác</button>
+            <button class="btn-danger" style="padding:4px 10px;font-size:12px;" onclick="removeSelected(${i})">🔄 Bỏ & Đổi câu khác</button>
           </div>
-          <div style="white-space:pre-wrap;line-height:1.55;">${stemHtml}</div>
+          <div style="white-space:pre-wrap;line-height:1.6;">${stemHtml}</div>
           ${ansHtml}
         </div>`;
       }).join('') || '<div style="color:var(--muted);text-align:center;padding:24px;">Không có câu hỏi nào được chọn.</div>';
