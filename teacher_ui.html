@@ -175,6 +175,7 @@
     </div>
 
     <button class="nav-btn active" onclick="switchView('create', this)">📝 Soạn & Xuất bản đề</button>
+    <button class="nav-btn" onclick="switchView('bank', this)">📚 Kho đề & Đáp án</button>
     <button class="nav-btn" onclick="switchView('monitor', this)">👁️ Theo dõi trực tiếp</button>
     <button class="nav-btn" onclick="switchView('scores', this)">📊 Bảng điểm & Excel</button>
     <button class="nav-btn" onclick="switchView('settings', this)">⚙️ Kết nối Supabase</button>
@@ -257,7 +258,31 @@
       </div>
     </div>
 
-    <!-- VIEW 2: LIVE MONITOR -->
+    <!-- VIEW 2: EXAM BANK & ANSWER KEY -->
+    <div id="view-bank" class="view">
+      <div class="page-head">
+        <h2>📚 Kho đề đã xuất bản & Đáp án chi tiết</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="bankExamSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;" onchange="loadExamDetail()"></select>
+          <button class="btn" onclick="refreshExamList(true)">🔄 Làm mới</button>
+          <button class="btn btn-primary" onclick="loadExamDetail()">🔍 Xem đề & Đáp án</button>
+          <button class="btn" onclick="copyAnswerKey()">📋 Copy bảng đáp án</button>
+          <button class="btn btn-success" onclick="copyStudentLink()">🔗 Copy link thi</button>
+        </div>
+      </div>
+
+      <div class="card" id="bankMetaCard" style="display:none;background:#eef2ff;border-color:#c7d2fe;">
+        <div id="bankMetaText" style="font-size:13.5px;color:#312e81;font-weight:600;"></div>
+      </div>
+
+      <div class="card">
+        <div id="bankDetailList" class="preview-list" style="max-height:70vh;">
+          <div style="color:var(--muted);text-align:center;padding:40px;">Chọn một mã đề ở trên để xem toàn bộ đề thi, đáp án đúng và lời giải chi tiết.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: LIVE MONITOR -->
     <div id="view-monitor" class="view">
       <div class="page-head">
         <h2>👁️ Theo dõi học sinh làm bài trực tiếp</h2>
@@ -343,7 +368,7 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('view-' + name).classList.add('active');
       if (btn) btn.classList.add('active');
-      if (name === 'monitor' || name === 'scores') refreshExamList();
+      if (name === 'monitor' || name === 'scores' || name === 'bank') refreshExamList(name === 'bank');
     }
 
     function showStatus(id, msg, type = 'info') {
@@ -634,14 +659,99 @@
       showStatus('createStatus', `✅ Đã xuất bản thành công (đã copy link):<br>${linksHtml}`, 'ok');
     }
 
-    async function refreshExamList() {
+    let currentBankExam = null;
+    let currentBankStudentUrl = '';
+
+    async function refreshExamList(autoLoadBank = false) {
       try {
         const r = await fetch('/local/exams');
         const data = await r.json();
         const opts = (data.codes || []).map(c => `<option value="${c}">${c}</option>`).join('');
         document.getElementById('monExamSelect').innerHTML = opts;
         document.getElementById('scoreExamSelect').innerHTML = opts;
+        document.getElementById('bankExamSelect').innerHTML = opts;
+        if (autoLoadBank && (data.codes || []).length) loadExamDetail();
       } catch (e) {}
+    }
+
+    async function loadExamDetail() {
+      const code = document.getElementById('bankExamSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/exam-detail/${encodeURIComponent(code)}`);
+      const res = await r.json();
+      if (!res.ok) return;
+      const ex = res.exam;
+      currentBankExam = ex;
+      currentBankStudentUrl = res.student_url || '';
+
+      const qs = ex.questions || [];
+      document.getElementById('bankMetaCard').style.display = 'block';
+      document.getElementById('bankMetaText').innerHTML =
+        `📌 <b>${escapeHtml(ex.title)}</b> (Mã: <b>${escapeHtml(ex.code)}</b>) &nbsp;|&nbsp; ⏱️ ${ex.duration_minutes} phút &nbsp;|&nbsp; 📝 ${qs.length} câu &nbsp;|&nbsp; Link thi: <a href="${currentBankStudentUrl}" target="_blank">${currentBankStudentUrl}</a>`;
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const names = { MCQ: 'Phần I • Trắc nghiệm', TF: 'Phần II • Đúng/Sai', BLANK: 'Phần III • Trả lời ngắn' };
+      const container = document.getElementById('bankDetailList');
+
+      container.innerHTML = qs.map((q, i) => {
+        let stem = escapeHtml(q.stem || '');
+        (q.figures || []).forEach((fig, fIdx) => {
+          const m = `[[FIG_${fIdx}]]`;
+          const w = `<div class="tikz-fig">${fig}</div>`;
+          stem = stem.includes(m) ? stem.replace(m, w) : (stem + w);
+        });
+        let ans = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
+            const ok = (q.correct_indices || []).includes(oi);
+            const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ans = `<div style="margin-top:8px;color:#15803d;font-size:13.5px;">✅ Đáp án đúng: <b>${escapeHtml(q.short_answer || '')}</b></div>`;
+        }
+        const exp = q.explanation
+          ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"><b>💡 Lời giải:</b> ${escapeHtml(q.explanation)}</div>`
+          : '';
+        return `<div class="q-card">
+          <div style="margin-bottom:6px;"><b style="color:var(--primary);font-size:13.5px;">Câu ${i + 1} (${names[q.qtype] || q.qtype})</b></div>
+          <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${stem}</div>
+          ${ans}
+          ${exp}
+        </div>`;
+      }).join('') || '<div style="color:var(--muted);text-align:center;padding:40px;">Đề chưa có câu hỏi.</div>';
+
+      if (window.renderMathInElement) {
+        renderMathInElement(container, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+    }
+
+    function copyAnswerKey() {
+      if (!currentBankExam) return;
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const lines = (currentBankExam.questions || []).map((q, i) => {
+        if (q.qtype === 'MCQ') {
+          const c = (q.correct_indices || [])[0];
+          return `Câu ${i + 1}: ${c !== undefined ? (letters[c] || c + 1) : '?'}`;
+        }
+        if (q.qtype === 'TF') {
+          const set = new Set(q.correct_indices || []);
+          const tfStr = (q.options || []).map((_, oi) => `${String.fromCharCode(97 + oi)}:${set.has(oi) ? 'Đ' : 'S'}`).join(' ');
+          return `Câu ${i + 1}: ${tfStr}`;
+        }
+        return `Câu ${i + 1}: ${q.short_answer || ''}`;
+      });
+      navigator.clipboard.writeText(lines.join('\n'));
+      alert('Đã copy bảng đáp án của đề ' + currentBankExam.code + '!');
+    }
+
+    function copyStudentLink() {
+      if (!currentBankStudentUrl) return;
+      navigator.clipboard.writeText(currentBankStudentUrl);
+      alert('Đã copy link thi: ' + currentBankStudentUrl);
     }
 
     function toggleMonitor() {

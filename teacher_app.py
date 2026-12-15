@@ -100,6 +100,17 @@ class SupabaseClient:
             r.raise_for_status()
             return r.json()
 
+    def get_exam(self, code: str) -> Optional[Dict[str, Any]]:
+        with httpx.Client(timeout=15) as c:
+            r = c.get(
+                f"{self.url}/rest/v1/exams",
+                headers=self._headers(),
+                params={"code": f"eq.{code}", "select": "*"},
+            )
+            r.raise_for_status()
+            rows = r.json()
+            return rows[0] if rows else None
+
     def delete_exam(self, code: str) -> None:
         with httpx.Client(timeout=15) as c:
             r = c.delete(
@@ -240,6 +251,16 @@ async def get_exams():
         return {"codes": []}
     exams = c.list_exams()
     return {"codes": [e["code"] for e in exams]}
+
+
+@local_app.get("/local/exam-detail/{code}")
+async def get_exam_detail(code: str):
+    exam = _get_client().get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    cfg = load_config()
+    web_url = cfg.get("web_url", DEFAULT_WEB_URL).rstrip("/") or DEFAULT_WEB_URL
+    return {"ok": True, "exam": exam, "student_url": f"{web_url}/?code={code}"}
 
 
 @local_app.delete("/local/exams/{code}")
