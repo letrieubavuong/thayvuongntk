@@ -301,6 +301,13 @@
         </div>
       </div>
 
+      <div class="card" style="padding:12px 16px;margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:13px;font-weight:700;">📢 Thông báo tới HS:</span>
+        <input type="text" id="monAnnounceInput" placeholder="VD: Câu 5 sửa lại đơn vị là m/s..." style="flex:1;min-width:240px;padding:8px 12px;border:1.5px solid var(--border);border-radius:9px;font-size:13px;" />
+        <button class="btn btn-primary" onclick="sendAnnouncement(false)">📨 Gửi thông báo</button>
+        <button class="btn" onclick="sendAnnouncement(true)">🧹 Xóa</button>
+      </div>
+
       <div id="monStatsGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px;">
         <div class="card" style="margin:0;padding:14px;text-align:center;">
           <div style="font-size:12px;color:var(--muted);font-weight:700;">👥 TỔNG HỌC SINH</div>
@@ -873,6 +880,28 @@
       if (!currentBankStudentUrl) return;
       navigator.clipboard.writeText(currentBankStudentUrl);
       alert('Đã copy link thi: ' + currentBankStudentUrl);
+    }
+
+    async function sendAnnouncement(clearMsg = false) {
+      const code = document.getElementById('monExamSelect').value;
+      if (!code) return;
+      const msg = clearMsg ? '' : document.getElementById('monAnnounceInput').value.trim();
+      if (!clearMsg && !msg) {
+        alert('Vui lòng nhập nội dung thông báo.');
+        return;
+      }
+      const r = await fetch(`/local/announce/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const res = await r.json();
+      if (res.ok) {
+        if (clearMsg) document.getElementById('monAnnounceInput').value = '';
+        alert(clearMsg ? '🧹 Đã xóa thông báo.' : `📢 Đã gửi thông báo tới tất cả học sinh đang thi mã đề ${code}! (Hiển thị sau tối đa 6 giây)`);
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi gửi thông báo.'));
+      }
     }
 
     async function addExtraTime(mins) {

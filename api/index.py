@@ -391,7 +391,12 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
             remaining_sec = max(5, int(duration_sec - elapsed))
         except Exception:
             pass
-    return {"ok": True, "exam_ended": exam_ended, "remaining_seconds": remaining_sec}
+    return {
+        "ok": True,
+        "exam_ended": exam_ended,
+        "remaining_seconds": remaining_sec,
+        "announcement": (exam or {}).get("announcement") or "",
+    }
 
 
 def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[str, Any]:

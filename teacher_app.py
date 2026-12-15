@@ -371,6 +371,21 @@ async def add_exam_time(code: str, req: AddTimeReq):
     return {"ok": True, "duration_minutes": new_dur}
 
 
+class AnnounceReq(BaseModel):
+    message: str = ""
+
+
+@local_app.post("/local/announce/{code}")
+async def announce_exam(code: str, req: AnnounceReq):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    exam["announcement"] = req.message.strip()
+    c.save_exam(exam)
+    return {"ok": True, "announcement": exam["announcement"]}
+
+
 @local_app.post("/local/end-exam/{code}")
 async def end_exam(code: str):
     c = _get_client()

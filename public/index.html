@@ -417,6 +417,9 @@
 
     <!-- Step 2: Taking Exam -->
     <div id="examView" style="display:none;">
+      <div id="teacherNotice" style="display:none;background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:14px;font-weight:700;box-shadow:var(--shadow);">
+        📢 <span style="text-transform:uppercase;">Thông báo từ Giáo viên:</span> <span id="teacherNoticeText" style="font-weight:600;color:#0f172a;"></span>
+      </div>
       <div class="exam-layout">
         <div id="questionsContainer"></div>
         <div class="card sidebar">
@@ -561,6 +564,21 @@
       if (!k) return;
       try {
         localStorage.setItem(k, JSON.stringify({ answers, updatedAt: Date.now() }));
+        if (isExamActive && typeof hdata.announcement === 'string') {
+          const box = document.getElementById('teacherNotice');
+          const txt = document.getElementById('teacherNoticeText');
+          if (hdata.announcement.trim()) {
+            txt.textContent = hdata.announcement;
+            box.style.display = 'block';
+            if (hdata.announcement !== lastSeenAnnouncement) {
+              lastSeenAnnouncement = hdata.announcement;
+              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            box.style.display = 'none';
+            lastSeenAnnouncement = '';
+          }
+        }
       } catch (e) {}
     }
 
@@ -581,7 +599,22 @@
               merged = { ...merged, ...parsed.answers };
             }
           }
-        } catch (e) {}
+          if (isExamActive && typeof hdata.announcement === 'string') {
+          const box = document.getElementById('teacherNotice');
+          const txt = document.getElementById('teacherNoticeText');
+          if (hdata.announcement.trim()) {
+            txt.textContent = hdata.announcement;
+            box.style.display = 'block';
+            if (hdata.announcement !== lastSeenAnnouncement) {
+              lastSeenAnnouncement = hdata.announcement;
+              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            box.style.display = 'none';
+            lastSeenAnnouncement = '';
+          }
+        }
+      } catch (e) {}
       }
 
       if (!currentExam) return;
@@ -602,6 +635,8 @@
       });
       updateProgressUI();
     }
+
+    let lastSeenAnnouncement = '';
 
     async function sendHeartbeat() {
       if (!currentExam || !currentStudentId) return;
@@ -632,6 +667,21 @@
           const info = document.getElementById('headerInfo');
           if (info && !info.textContent.includes('(+giờ)')) {
             info.textContent += ' • ⏱️ Đã cộng giờ';
+          }
+        }
+        if (isExamActive && typeof hdata.announcement === 'string') {
+          const box = document.getElementById('teacherNotice');
+          const txt = document.getElementById('teacherNoticeText');
+          if (hdata.announcement.trim()) {
+            txt.textContent = hdata.announcement;
+            box.style.display = 'block';
+            if (hdata.announcement !== lastSeenAnnouncement) {
+              lastSeenAnnouncement = hdata.announcement;
+              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            box.style.display = 'none';
+            lastSeenAnnouncement = '';
           }
         }
       } catch (e) {}
@@ -976,7 +1026,22 @@
               clearInterval(pollUnlock);
               renderResultView({ ...udata, answers_locked: false });
             }
-          } catch (e) {}
+            if (isExamActive && typeof hdata.announcement === 'string') {
+          const box = document.getElementById('teacherNotice');
+          const txt = document.getElementById('teacherNoticeText');
+          if (hdata.announcement.trim()) {
+            txt.textContent = hdata.announcement;
+            box.style.display = 'block';
+            if (hdata.announcement !== lastSeenAnnouncement) {
+              lastSeenAnnouncement = hdata.announcement;
+              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            box.style.display = 'none';
+            lastSeenAnnouncement = '';
+          }
+        }
+      } catch (e) {}
         }, 5000);
       }
     }
