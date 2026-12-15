@@ -675,9 +675,9 @@
         const cls = alerts.length ? 'row-warn' : (s.status === 'submitted' ? 'row-done' : '');
         const sc = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
         return `<tr class="${cls}">
-          <td><b>${escapeHtml(s.student_id)}</b></td>
-          <td>${escapeHtml(s.student_name)}</td>
-          <td>${escapeHtml(s.student_class)}</td>
+          <td><b>🆔 ${escapeHtml(s.student_id)}</b></td>
+          <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
+          <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
           <td>${s.answered_count || 0}/${s.total_questions || 0}</td>
           <td>${s.status === 'submitted' ? '✅ Đã nộp' : '🟢 Đang làm'}</td>
           <td style="font-weight:700;color:${alerts.length ? '#dc2626' : '#16a34a'};">${alerts.join(' | ') || 'Bình thường'}</td>
@@ -693,9 +693,9 @@
       const data = await r.json();
       document.getElementById('scoreTableBody').innerHTML = (data.submissions || []).map(s => `
         <tr>
-          <td><b>${escapeHtml(s.student_id || '')}</b></td>
-          <td>${escapeHtml(s.student_name)}</td>
-          <td>${escapeHtml(s.student_class)}</td>
+          <td><b>🆔 ${escapeHtml(s.student_id || '')}</b></td>
+          <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
+          <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
           <td>${s.part1_score}</td>
           <td>${s.part2_score}</td>
           <td>${s.part3_score}</td>
