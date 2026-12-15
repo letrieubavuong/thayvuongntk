@@ -409,7 +409,7 @@
       </div>
       <div class="field">
         <label>🏫 Lớp</label>
-        <input type="text" id="studentClass" placeholder="Ví dụ: 12A1" />
+        <input type="text" id="studentClass" value="Thầy Vương đẹp trai" placeholder="Ví dụ: 12A1" />
       </div>
       <button class="btn-primary" onclick="startExam()">🚀 Bắt đầu làm bài</button>
       <div id="joinErr" class="err-msg"></div>
@@ -481,7 +481,7 @@
       const savedName = localStorage.getItem('ex_test_student_name');
       const savedClass = localStorage.getItem('ex_test_student_class');
       if (savedName) document.getElementById('studentName').value = savedName;
-      if (savedClass) document.getElementById('studentClass').value = savedClass;
+      document.getElementById('studentClass').value = savedClass || 'Thầy Vương đẹp trai';
     }
 
     function regenStudentId() {

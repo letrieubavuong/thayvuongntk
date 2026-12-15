@@ -221,6 +221,9 @@ def clean_latex_text(text: str) -> str:
     text = _replace_macro_with_arg(text, "emph", "{}")
     text = _replace_macro_with_arg(text, "underline", "{}")
 
+    # Remove center environment wrappers
+    text = re.sub(r"\\(?:begin|end)\{center\}\s*", "\n", text)
+
     # Normalize \[...\] and \(...\) to $$...$$ and $...$
     text = text.replace("\\[", "$$").replace("\\]", "$$")
     text = text.replace("\\(", "$").replace("\\)", "$")
@@ -274,6 +277,122 @@ def _strip_true_marker(opt: str) -> Tuple[str, bool]:
         return opt, False
     cleaned = opt[: m.start()] + opt[m.end() :]
     return cleaned.strip(), True
+
+
+def _split_latex_respecting_math(text: str, sep: str) -> List[str]:
+    """Split text by sep (e.g. '\\\\' or '&') outside $...$, $$...$$, and {...}."""
+    parts: List[str] = []
+    buf: List[str] = []
+    i = 0
+    n = len(text)
+    in_math = False
+    math_delim = ""
+    brace_depth = 0
+    sep_len = len(sep)
+
+    while i < n:
+        ch = text[i]
+        if ch == "\\" and i + 1 < n and text[i + 1] in ("$", "&", "%", "{", "}"):
+            buf.append(text[i : i + 2])
+            i += 2
+            continue
+        if not in_math:
+            if text[i : i + 2] == "$$":
+                in_math = True
+                math_delim = "$$"
+                buf.append("$$")
+                i += 2
+                continue
+            if ch == "$":
+                in_math = True
+                math_delim = "$"
+                buf.append("$")
+                i += 1
+                continue
+            if ch == "{":
+                brace_depth += 1
+            elif ch == "}" and brace_depth > 0:
+                brace_depth -= 1
+            if brace_depth == 0 and text[i : i + sep_len] == sep:
+                parts.append("".join(buf))
+                buf = []
+                i += sep_len
+                continue
+        else:
+            if math_delim == "$$" and text[i : i + 2] == "$$":
+                in_math = False
+                buf.append("$$")
+                i += 2
+                continue
+            if math_delim == "$" and ch == "$":
+                in_math = False
+                buf.append("$")
+                i += 1
+                continue
+        buf.append(ch)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
+
+def _convert_tables_to_figures(block: str, figures: List[str]) -> str:
+    """Convert \\begin{tabular}{...}...\\end{tabular} and \\begin{longtable}{...}...\\end{longtable}
+    into HTML <table> elements stored in figures[] with [[FIG_i]] markers.
+    """
+    import html as _html
+
+    table_pat = re.compile(r"\\begin\{(tabular|longtable)\}")
+    while True:
+        m = table_pat.search(block)
+        if not m:
+            break
+        env = m.group(1)
+        end_tag = rf"\end{{{env}}}"
+        end_idx = block.find(end_tag, m.end())
+        if end_idx == -1:
+            break
+
+        pos = m.end()
+        # Skip optional [...] and {colspec}
+        _, pos = read_optional_bracket(block, pos)
+        _, pos = read_braced_group(block, pos)
+        body = block[pos:end_idx]
+
+        # Clean table-only commands
+        body = re.sub(r"\\(?:hline|toprule|midrule|bottomrule|endhead|endfirsthead|endfoot|endlastfoot)(?![a-zA-Z])", "", body)
+        body = re.sub(r"\\cline\{[^}]*\}", "", body)
+
+        raw_rows = _split_latex_respecting_math(body, r"\\")
+        html_rows: List[str] = []
+        for r_idx, raw_row in enumerate(raw_rows):
+            row_str = raw_row.strip()
+            if not row_str:
+                continue
+            cells = _split_latex_respecting_math(row_str, "&")
+            td_tag = "th" if r_idx == 0 and "\\hline" in block[m.start():end_idx] else "td"
+            tds: List[str] = []
+            for cell in cells:
+                c_clean = clean_latex_text(cell)
+                c_html = _html.escape(c_clean).replace("\n", "<br>")
+                # Resolve any [[FIG_k]] inside table cell directly
+                for f_k, fig_html in enumerate(figures):
+                    mk = f"[[FIG_{f_k}]]"
+                    if mk in c_html:
+                        c_html = c_html.replace(mk, fig_html)
+                bg = "background:#f8fafc;font-weight:700;" if td_tag == "th" else ""
+                tds.append(f'<{td_tag} style="border:1px solid #cbd5e1;padding:6px 10px;text-align:center;{bg}">{c_html}</{td_tag}>')
+            html_rows.append("<tr>" + "".join(tds) + "</tr>")
+
+        if html_rows:
+            tbl_html = '<table class="latex-table" style="border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0;">' + "".join(html_rows) + "</table>"
+            fig_idx = len(figures)
+            figures.append(tbl_html)
+            replacement = f"\n[[FIG_{fig_idx}]]\n"
+        else:
+            replacement = ""
+        block = block[: m.start()] + replacement + block[end_idx + len(end_tag) :]
+
+    return block
 
 
 def parse_single_ex_block(
@@ -341,7 +460,10 @@ def parse_single_ex_block(
         block = re.sub(r"\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}", " [Hình ảnh] ", block)
         warnings.append("Câu hỏi có \\includegraphics — cần chèn ảnh thủ công nếu cần.")
 
-    # Re-locate choice macros after TikZ replacement
+    # Convert tabular / longtable into HTML tables inside figures[]
+    block = _convert_tables_to_figures(block, figures)
+
+    # Re-locate choice macros after TikZ/table replacement
     m_tf = re.search(r"\\choiceTFt?(?![a-zA-Z])", block)
     m_choice = re.search(r"\\choice(?![a-zA-Z])", block)
     m_short = re.search(r"\\shortans(?![a-zA-Z])", block)
