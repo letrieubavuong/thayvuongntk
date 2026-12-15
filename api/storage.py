@@ -32,12 +32,15 @@ def is_supabase_enabled() -> bool:
 
 
 def _supa_headers() -> Dict[str, str]:
-    return {
+    headers = {
         "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
         "Content-Type": "application/json",
         "Prefer": "return=representation",
     }
+    # Legacy JWT keys (eyJ...) require Bearer token; new sb_secret_/sb_publishable_ keys only use apikey
+    if SUPABASE_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+    return headers
 
 
 def _load_local_db() -> Dict[str, Any]:

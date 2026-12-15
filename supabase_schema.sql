@@ -44,3 +44,8 @@ create index if not exists idx_sessions_exam_code on exam_sessions(exam_code);
 
 -- Đảm bảo bảng submissions có cột student_id nếu đã tạo từ phiên bản cũ
 alter table submissions add column if not exists student_id text not null default '';
+
+-- Cấp quyền đầy đủ cho service_role (tránh lỗi 403 permission denied)
+grant usage on schema public to service_role;
+grant all privileges on table exams, exam_sessions, submissions to service_role;
+grant usage, select on all sequences in schema public to service_role;
