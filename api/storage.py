@@ -14,8 +14,11 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+_raw_url = os.environ.get("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/")
+if _raw_url and not _raw_url.startswith(("http://", "https://")):
+    _raw_url = "https://" + _raw_url
+SUPABASE_URL = _raw_url
+SUPABASE_KEY = (os.environ.get("SUPABASE_KEY", "") or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")).strip().strip('"').strip("'")
 
 LOCAL_DB_PATH = (
     Path("/tmp/ex_test_db.json")
