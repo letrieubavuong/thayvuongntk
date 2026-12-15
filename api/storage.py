@@ -177,11 +177,11 @@ async def upsert_session(session: Dict[str, Any]) -> Dict[str, Any]:
                 headers=headers,
                 json=session,
             )
-            # Fallback if optional anti-cheat columns haven't been added via SQL yet
-            if r.status_code == 400 and any(k in session for k in ("violation_count", "idle_seconds", "last_warning")):
+            # Fallback if optional anti-cheat/draft columns haven't been added via SQL yet
+            if r.status_code == 400 and any(k in session for k in ("violation_count", "idle_seconds", "last_warning", "draft_answers")):
                 trimmed = {
                     k: v for k, v in session.items()
-                    if k not in ("violation_count", "idle_seconds", "last_warning")
+                    if k not in ("violation_count", "idle_seconds", "last_warning", "draft_answers")
                 }
                 r = await client.post(
                     f"{SUPABASE_URL}/rest/v1/exam_sessions",

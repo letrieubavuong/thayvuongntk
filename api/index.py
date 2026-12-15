@@ -11,6 +11,7 @@ import random
 import string
 import sys
 from dataclasses import asdict
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -85,6 +86,7 @@ class HeartbeatReq(BaseModel):
     violation_count: int = 0
     idle_seconds: int = 0
     last_warning: str = ""
+    draft_answers: Optional[Dict[str, Any]] = None
 
 
 class SubmitReq(BaseModel):
@@ -315,7 +317,7 @@ async def student_join_exam(code: str, req: JoinReq):
             detail=f"Mã học sinh {sid} đã nộp bài cho đề thi này rồi (Điểm: {existing.get('score')}/{existing.get('max_score')}).",
         )
 
-    await upsert_session(
+    saved_sess = await upsert_session(
         {
             "exam_code": exam["code"],
             "student_id": sid,
@@ -327,7 +329,24 @@ async def student_join_exam(code: str, req: JoinReq):
         }
     )
 
-    return {"ok": True, "student_id": sid}
+    duration_sec = int(exam.get("duration_minutes", 45)) * 60
+    remaining_sec = duration_sec
+    started_str = (existing or saved_sess or {}).get("started_at")
+    if started_str:
+        try:
+            started_dt = datetime.fromisoformat(str(started_str).replace("Z", "+00:00"))
+            elapsed = (datetime.now(timezone.utc) - started_dt).total_seconds()
+            remaining_sec = max(10, int(duration_sec - elapsed))
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "student_id": sid,
+        "draft_answers": (existing or {}).get("draft_answers") or {},
+        "remaining_seconds": remaining_sec,
+        "violation_count": int((existing or {}).get("violation_count") or 0),
+    }
 
 
 @app.post("/api/exams/{code}/heartbeat")
@@ -338,20 +357,21 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
     existing = await get_session(code, sid)
     if not existing or existing.get("status") == "submitted":
         return {"ok": False}
-    await upsert_session(
-        {
-            "exam_code": code,
-            "student_id": sid,
-            "student_name": existing.get("student_name", ""),
-            "student_class": existing.get("student_class", ""),
-            "status": "doing",
-            "answered_count": max(0, int(req.answered_count)),
-            "total_questions": existing.get("total_questions", 0),
-            "violation_count": max(int(existing.get("violation_count", 0)), int(req.violation_count)),
-            "idle_seconds": max(0, int(req.idle_seconds)),
-            "last_warning": (req.last_warning or existing.get("last_warning", ""))[:200],
-        }
-    )
+    payload = {
+        "exam_code": code,
+        "student_id": sid,
+        "student_name": existing.get("student_name", ""),
+        "student_class": existing.get("student_class", ""),
+        "status": "doing",
+        "answered_count": max(0, int(req.answered_count)),
+        "total_questions": existing.get("total_questions", 0),
+        "violation_count": max(int(existing.get("violation_count", 0)), int(req.violation_count)),
+        "idle_seconds": max(0, int(req.idle_seconds)),
+        "last_warning": (req.last_warning or existing.get("last_warning", ""))[:200],
+    }
+    if req.draft_answers is not None:
+        payload["draft_answers"] = req.draft_answers
+    await upsert_session(payload)
     return {"ok": True}
 
 

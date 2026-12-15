@@ -478,6 +478,10 @@
         localStorage.setItem('ex_test_student_id', sid);
       }
       document.getElementById('studentId').value = sid;
+      const savedName = localStorage.getItem('ex_test_student_name');
+      const savedClass = localStorage.getItem('ex_test_student_class');
+      if (savedName) document.getElementById('studentName').value = savedName;
+      if (savedClass) document.getElementById('studentClass').value = savedClass;
     }
 
     function regenStudentId() {
@@ -548,6 +552,57 @@
       document.getElementById('progressFill').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
     }
 
+    function draftKey() {
+      return currentExam && currentStudentId ? `ex_test_draft_${currentExam.code}_${currentStudentId}` : '';
+    }
+
+    function saveDraftLocal() {
+      const k = draftKey();
+      if (!k) return;
+      try {
+        localStorage.setItem(k, JSON.stringify({ answers, updatedAt: Date.now() }));
+      } catch (e) {}
+    }
+
+    function clearDraftLocal() {
+      const k = draftKey();
+      if (k) localStorage.removeItem(k);
+    }
+
+    function restoreDraftAnswers(serverDraft) {
+      let merged = { ...(serverDraft || {}) };
+      const k = draftKey();
+      if (k) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.answers) {
+              merged = { ...merged, ...parsed.answers };
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (!currentExam) return;
+      currentExam.questions.forEach((q, idx) => {
+        const v = merged[String(idx)] !== undefined ? merged[String(idx)] : merged[idx];
+        if (v === undefined || v === null) return;
+        if (q.qtype === 'MCQ') {
+          selectMcq(idx, Number(v), true);
+        } else if (q.qtype === 'TF' && Array.isArray(v)) {
+          v.forEach((val, sIdx) => {
+            if (val !== null && val !== undefined) selectTf(idx, sIdx, Boolean(val), true);
+          });
+        } else if (q.qtype === 'BLANK' && typeof v === 'string') {
+          const inp = document.getElementById(`blank-${idx}`);
+          if (inp) inp.value = v;
+          setBlank(idx, v, true);
+        }
+      });
+      updateProgressUI();
+    }
+
     async function sendHeartbeat() {
       if (!currentExam || !currentStudentId) return;
       const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
@@ -560,7 +615,8 @@
             answered_count: countAnswered(),
             violation_count: violationCount,
             idle_seconds: idleSec,
-            last_warning: lastWarning
+            last_warning: lastWarning,
+            draft_answers: answers
           })
         });
       } catch (e) {}
@@ -667,6 +723,8 @@
 
       currentStudentId = jdata.student_id;
       localStorage.setItem('ex_test_student_id', currentStudentId);
+      localStorage.setItem('ex_test_student_name', name);
+      localStorage.setItem('ex_test_student_class', sclass);
 
       const r = await fetch(`/api/exams/${encodeURIComponent(code)}`);
       const rtext = await r.text();
@@ -684,9 +742,11 @@
       document.getElementById('headerInfo').textContent = `${currentExam.title} • ${name} (${currentStudentId})`;
 
       renderQuestions();
+      restoreDraftAnswers(jdata.draft_answers || {});
       updateProgressUI();
       setupAntiCheat(name, currentStudentId);
-      startTimer(currentExam.duration_minutes * 60);
+      if (jdata.violation_count) violationCount = jdata.violation_count;
+      startTimer(jdata.remaining_seconds || (currentExam.duration_minutes * 60));
       heartbeatInterval = setInterval(sendHeartbeat, 10000);
     }
 
@@ -736,7 +796,7 @@
             </div>
           `).join('');
         } else {
-          body = `<input class="blank-input" type="text" placeholder="Nhập đáp án của bạn..." oninput="setBlank(${idx}, this.value)" />`;
+          body = `<input class="blank-input" id="blank-${idx}" type="text" placeholder="Nhập đáp án của bạn..." oninput="setBlank(${idx}, this.value)" />`;
         }
 
         const typeLabel = q.qtype === 'MCQ' ? 'Phần I • Trắc nghiệm' : (q.qtype === 'TF' ? 'Phần II • Đúng/Sai' : 'Phần III • Trả lời ngắn');
@@ -757,7 +817,7 @@
       renderMath(container);
     }
 
-    function selectMcq(qIdx, oIdx) {
+    function selectMcq(qIdx, oIdx, skipSave = false) {
       answers[qIdx] = oIdx;
       const q = currentExam.questions[qIdx];
       q.options.forEach((_, i) => {
@@ -766,9 +826,10 @@
       });
       document.getElementById(`nav-${qIdx}`).classList.add('done');
       updateProgressUI();
+      if (!skipSave) saveDraftLocal();
     }
 
-    function selectTf(qIdx, sIdx, val) {
+    function selectTf(qIdx, sIdx, val, skipSave = false) {
       answers[qIdx][sIdx] = val;
       document.getElementById(`tf-${qIdx}-${sIdx}-t`).classList.toggle('active-true', val === true);
       document.getElementById(`tf-${qIdx}-${sIdx}-f`).classList.toggle('active-false', val === false);
@@ -776,12 +837,14 @@
         document.getElementById(`nav-${qIdx}`).classList.add('done');
       }
       updateProgressUI();
+      if (!skipSave) saveDraftLocal();
     }
 
-    function setBlank(qIdx, val) {
+    function setBlank(qIdx, val, skipSave = false) {
       answers[qIdx] = val;
       document.getElementById(`nav-${qIdx}`).classList.toggle('done', val.trim().length > 0);
       updateProgressUI();
+      if (!skipSave) saveDraftLocal();
     }
 
     async function submitExam(auto = false) {
@@ -812,6 +875,7 @@
         alert(res.detail || rText || `Lỗi nộp bài (HTTP ${r.status}).`);
         return;
       }
+      clearDraftLocal();
 
       document.getElementById('examView').style.display = 'none';
       const rv = document.getElementById('resultView');
