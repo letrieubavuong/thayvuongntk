@@ -354,6 +354,23 @@ async def monitor_exam(code: str):
     return {"sessions": sessions}
 
 
+class AddTimeReq(BaseModel):
+    extra_minutes: int = 5
+
+
+@local_app.post("/local/add-time/{code}")
+async def add_exam_time(code: str, req: AddTimeReq):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    extra = max(1, int(req.extra_minutes))
+    new_dur = int(exam.get("duration_minutes", 45)) + extra
+    exam["duration_minutes"] = new_dur
+    c.save_exam(exam)
+    return {"ok": True, "duration_minutes": new_dur}
+
+
 @local_app.post("/local/end-exam/{code}")
 async def end_exam(code: str):
     c = _get_client()

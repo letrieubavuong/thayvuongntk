@@ -623,6 +623,16 @@
         if (hdata.exam_ended && isExamActive) {
           alert('⏰ Giáo viên đã kết thúc bài thi! Hệ thống tự động nộp bài và báo điểm.');
           submitExam(true);
+          return;
+        }
+        if (isExamActive && typeof hdata.remaining_seconds === 'number' && hdata.remaining_seconds > remainingSec + 15) {
+          remainingSec = hdata.remaining_seconds;
+          document.getElementById('timerBox').classList.toggle('low', remainingSec <= 60);
+          updateTimerDisplay();
+          const info = document.getElementById('headerInfo');
+          if (info && !info.textContent.includes('(+giờ)')) {
+            info.textContent += ' • ⏱️ Đã cộng giờ';
+          }
         }
       } catch (e) {}
     }

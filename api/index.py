@@ -382,7 +382,16 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
     if req.draft_answers is not None:
         payload["draft_answers"] = req.draft_answers
     await upsert_session(payload)
-    return {"ok": True, "exam_ended": exam_ended}
+    remaining_sec = None
+    if exam and existing.get("started_at"):
+        try:
+            duration_sec = int(exam.get("duration_minutes", 45)) * 60
+            started_dt = datetime.fromisoformat(str(existing["started_at"]).replace("Z", "+00:00"))
+            elapsed = (datetime.now(timezone.utc) - started_dt).total_seconds()
+            remaining_sec = max(5, int(duration_sec - elapsed))
+        except Exception:
+            pass
+    return {"ok": True, "exam_ended": exam_ended, "remaining_seconds": remaining_sec}
 
 
 def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[str, Any]:

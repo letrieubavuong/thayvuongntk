@@ -295,6 +295,8 @@
           <select id="monExamSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;"></select>
           <button class="btn" onclick="refreshExamList()">🔄 Làm mới DS đề</button>
           <button class="btn btn-primary" id="btnMonToggle" onclick="toggleMonitor()">▶️ Bắt đầu theo dõi (3s)</button>
+          <button class="btn" onclick="addExtraTime(5)">⏱️ +5 phút</button>
+          <button class="btn" onclick="addExtraTime(10)">⏱️ +10 phút</button>
           <button class="btn btn-danger" onclick="endExamNow()">🛑 Kết thúc bài thi (Thu bài tất cả)</button>
         </div>
       </div>
@@ -871,6 +873,23 @@
       if (!currentBankStudentUrl) return;
       navigator.clipboard.writeText(currentBankStudentUrl);
       alert('Đã copy link thi: ' + currentBankStudentUrl);
+    }
+
+    async function addExtraTime(mins) {
+      const code = document.getElementById('monExamSelect').value;
+      if (!code) return;
+      if (!confirm(`Cộng thêm ${mins} phút cho tất cả học sinh đang thi mã đề ${code}?`)) return;
+      const r = await fetch(`/local/add-time/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ extra_minutes: mins })
+      });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`⏱️ Đã cộng thêm ${mins} phút! Tổng thời gian mới của đề ${code}: ${res.duration_minutes} phút.\nĐồng hồ trên máy học sinh sẽ tự động tăng sau tối đa 6 giây.`);
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi cộng thời gian.'));
+      }
     }
 
     async function endExamNow() {
