@@ -95,6 +95,7 @@ class SubmitReq(BaseModel):
     student_name: str
     student_class: str = ""
     answers: Dict[str, Any]  # keyed by question index (str(i))
+    violation_count: int = 0
 
 
 @app.get("/api/health")
@@ -121,7 +122,7 @@ async def health():
                 r2 = await client.get(
                     f"{SUPABASE_URL}/rest/v1/exam_sessions",
                     headers=_supa_headers(),
-                    params={"select": "student_id", "limit": "1"},
+                    params={"select": "student_id,violation_count,idle_seconds,last_warning,draft_answers", "limit": "1"},
                 )
                 r3 = await client.get(
                     f"{SUPABASE_URL}/rest/v1/submissions",
@@ -593,6 +594,7 @@ async def student_submit_exam(code: str, req: SubmitReq):
                 "total_questions": len(questions),
                 "score": graded["score"],
                 "max_score": graded["max_score"],
+                "violation_count": max(int((existing or {}).get("violation_count") or 0), int(req.violation_count)),
             }
         )
     except httpx.HTTPStatusError as e:

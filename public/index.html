@@ -644,6 +644,7 @@
       try {
         const r = await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/heartbeat`, {
           method: 'POST',
+          keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             student_id: currentStudentId,
@@ -925,7 +926,8 @@
         student_id: currentStudentId,
         student_name: document.getElementById('studentName').value.trim(),
         student_class: document.getElementById('studentClass').value.trim(),
-        answers: answers
+        answers: answers,
+        violation_count: violationCount
       };
 
       const r = await fetch(`/api/exams/${encodeURIComponent(currentExam.code)}/submit`, {

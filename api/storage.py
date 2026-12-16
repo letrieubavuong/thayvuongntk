@@ -184,16 +184,23 @@ async def upsert_session(session: Dict[str, Any]) -> Dict[str, Any]:
                 headers=headers,
                 json=session,
             )
-            # Fallback if optional anti-cheat/draft columns haven't been added via SQL yet
-            if r.status_code == 400 and any(k in session for k in ("violation_count", "idle_seconds", "last_warning", "draft_answers")):
-                trimmed = {
-                    k: v for k, v in session.items()
-                    if k not in ("violation_count", "idle_seconds", "last_warning", "draft_answers")
-                }
+            # Fallback: only strip the specific optional column(s) missing in Supabase
+            for _ in range(4):
+                if r.status_code != 400:
+                    break
+                err_txt = r.text
+                removed = False
+                for col in ("violation_count", "idle_seconds", "last_warning", "draft_answers"):
+                    if col in session and col in err_txt:
+                        session = {k: v for k, v in session.items() if k != col}
+                        removed = True
+                        break
+                if not removed:
+                    break
                 r = await client.post(
                     f"{SUPABASE_URL}/rest/v1/exam_sessions",
                     headers=headers,
-                    json=trimmed,
+                    json=session,
                 )
             r.raise_for_status()
             rows = r.json()
