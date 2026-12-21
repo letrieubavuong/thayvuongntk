@@ -374,10 +374,35 @@
               <th>Phần II</th>
               <th>Phần III</th>
               <th>Tổng điểm / 10</th>
+              <th>Câu sai / Chi tiết</th>
             </tr>
           </thead>
           <tbody id="scoreTableBody"></tbody>
         </table>
+      </div>
+
+      <div class="card" id="wrongStatsCard" style="display:none;border-left:4px solid #dc2626;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <div>
+            <b style="font-size:15px;">📌 Thống kê các câu học sinh làm sai (xếp từ sai nhiều nhất → ít nhất)</b>
+            <div id="wrongStatsSub" style="font-size:12.5px;color:var(--muted);margin-top:2px;"></div>
+          </div>
+          <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="chkOnlyWrong" checked onchange="renderWrongAnalysis()" style="width:auto;" /> Chỉ hiện câu có HS sai
+          </label>
+        </div>
+        <div id="wrongStatsList" class="preview-list" style="max-height:68vh;"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Chi tiết câu sai của 1 học sinh -->
+    <div id="studentWrongModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:100;align-items:center;justify-content:center;padding:20px;">
+      <div style="background:#fff;border-radius:14px;max-width:920px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+        <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <b id="swModalTitle" style="font-size:16px;">Chi tiết câu sai</b>
+          <button class="btn" onclick="document.getElementById('studentWrongModal').style.display='none'">✖️ Đóng</button>
+        </div>
+        <div id="swModalBody" style="padding:18px 20px;overflow-y:auto;"></div>
       </div>
     </div>
 
@@ -986,13 +1011,46 @@
       }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
     }
 
+    let lastWrongAnalysis = null;
+
+    function formatUserAns(q, userAns) {
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      if (q.qtype === 'MCQ') {
+        if (userAns === null || userAns === undefined) return '(Bỏ trống)';
+        const i = Number(userAns);
+        return letters[i] || String(i + 1);
+      }
+      if (q.qtype === 'TF') {
+        if (!Array.isArray(userAns)) return '(Bỏ trống)';
+        return (q.options || []).map((_, si) => {
+          const v = userAns[si];
+          return `${String.fromCharCode(97 + si)}:${v === null || v === undefined ? '-' : (v ? 'Đ' : 'S')}`;
+        }).join(' ');
+      }
+      return (userAns === null || userAns === undefined || String(userAns).trim() === '') ? '(Bỏ trống)' : String(userAns);
+    }
+
     async function loadScores() {
       const code = document.getElementById('scoreExamSelect').value;
       if (!code) return;
-      const r = await fetch(`/local/scores/${encodeURIComponent(code)}`);
-      const data = await r.json();
-      document.getElementById('scoreTableBody').innerHTML = (data.submissions || []).map(s => `
-        <tr>
+      const [rScores, rWrong] = await Promise.all([
+        fetch(`/local/scores/${encodeURIComponent(code)}`),
+        fetch(`/local/wrong-analysis/${encodeURIComponent(code)}`)
+      ]);
+      const data = await rScores.json();
+      const wData = await rWrong.json();
+      lastWrongAnalysis = wData.ok ? wData : null;
+      const sMap = (lastWrongAnalysis && lastWrongAnalysis.student_wrong_map) || [];
+
+      document.getElementById('scoreTableBody').innerHTML = (data.submissions || []).map((s, sIdx) => {
+        const stuInfo = sMap[sIdx];
+        const wCount = stuInfo ? stuInfo.wrong_count : 0;
+        const btnHtml = stuInfo
+          ? (wCount > 0
+              ? `<button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="openStudentWrong(${sIdx})">🔍 Xem ${wCount} câu sai</button>`
+              : `<span style="color:#16a34a;font-weight:700;">✅ Đúng hết</span>`)
+          : '-';
+        return `<tr>
           <td><b>🆔 ${escapeHtml(s.student_id || '')}</b></td>
           <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
           <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
@@ -1000,8 +1058,129 @@
           <td>${s.part2_score}</td>
           <td>${s.part3_score}</td>
           <td><b>${s.score}/${s.max_score}</b></td>
-        </tr>
-      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">Chưa có bài nộp nào.</td></tr>';
+          <td>${btnHtml}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có bài nộp nào.</td></tr>';
+
+      renderWrongAnalysis();
+    }
+
+    function renderWrongAnalysis() {
+      const card = document.getElementById('wrongStatsCard');
+      const list = document.getElementById('wrongStatsList');
+      const sub = document.getElementById('wrongStatsSub');
+      if (!lastWrongAnalysis || !lastWrongAnalysis.total_submissions) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = 'block';
+      const onlyWrong = document.getElementById('chkOnlyWrong').checked;
+      const totalSubs = lastWrongAnalysis.total_submissions;
+      let stats = [...(lastWrongAnalysis.question_stats || [])];
+      stats.sort((a, b) => b.wrong_count - a.wrong_count || a.idx - b.idx);
+      const anyWrongCount = stats.filter(q => q.wrong_count > 0).length;
+      sub.textContent = `Tổng ${totalSubs} bài nộp • Có ${anyWrongCount}/${stats.length} câu có học sinh làm sai`;
+      if (onlyWrong) stats = stats.filter(q => q.wrong_count > 0);
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const names = { MCQ: 'Phần I • Trắc nghiệm', TF: 'Phần II • Đúng/Sai', BLANK: 'Phần III • Trả lời ngắn' };
+
+      list.innerHTML = stats.map(q => {
+        const pct = totalSubs ? Math.round((q.wrong_count / totalSubs) * 100) : 0;
+        let stem = escapeHtml(q.stem || '');
+        (q.figures || []).forEach((fig, fIdx) => {
+          const m = `[[FIG_${fIdx}]]`;
+          const w = `<div class="tikz-fig">${fig}</div>`;
+          stem = stem.includes(m) ? stem.replace(m, w) : (stem + w);
+        });
+        let ans = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
+            const ok = (q.correct_indices || []).includes(oi);
+            const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ans = `<div style="margin-top:8px;color:#15803d;font-size:13.5px;">✅ Đáp án đúng: <b>${escapeHtml(q.short_answer || '')}</b></div>`;
+        }
+        const stuTags = (q.wrong_students || []).map(ws =>
+          `<span style="display:inline-block;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:3px 8px;border-radius:6px;font-size:12px;margin:2px 4px 2px 0;">🧑‍🎓 <b>${escapeHtml(ws.student_name)}</b> (chọn: <b>${escapeHtml(formatUserAns(q, ws.user_ans))}</b>)</span>`
+        ).join('');
+        const exp = q.explanation
+          ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"><b>💡 Lời giải để giảng lại:</b> ${escapeHtml(q.explanation)}</div>`
+          : '';
+        return `<div class="q-card" style="border-left:4px solid ${q.wrong_count > 0 ? '#dc2626' : '#16a34a'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+            <b style="color:var(--primary);font-size:14px;">Câu ${q.idx + 1} (${names[q.qtype] || q.qtype})</b>
+            <span style="background:${q.wrong_count > 0 ? '#fee2e2' : '#dcfce7'};color:${q.wrong_count > 0 ? '#dc2626' : '#15803d'};padding:3px 10px;border-radius:999px;font-weight:800;font-size:12.5px;">
+              ❌ ${q.wrong_count}/${totalSubs} HS sai (${pct}%)
+            </span>
+          </div>
+          <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${stem}</div>
+          ${ans}
+          ${stuTags ? `<div style="margin-top:10px;"><div style="font-size:12px;font-weight:700;color:#991b1b;margin-bottom:4px;">Danh sách HS làm sai:</div>${stuTags}</div>` : ''}
+          ${exp}
+        </div>`;
+      }).join('') || '<div style="color:#16a34a;text-align:center;padding:30px;font-weight:700;">🎉 Tuyệt vời! Không có câu nào bị làm sai.</div>';
+
+      if (window.renderMathInElement) {
+        renderMathInElement(list, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
+    }
+
+    function openStudentWrong(sIdx) {
+      if (!lastWrongAnalysis) return;
+      const stu = (lastWrongAnalysis.student_wrong_map || [])[sIdx];
+      if (!stu) return;
+      const qStats = lastWrongAnalysis.question_stats || [];
+      document.getElementById('swModalTitle').textContent =
+        `🧑‍🎓 ${stu.student_name} (${stu.student_id || ''}) — Điểm: ${stu.score}/${stu.max_score} • ${stu.wrong_count} câu chưa đúng`;
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const body = document.getElementById('swModalBody');
+      body.innerHTML = (stu.wrong_items || []).map(wi => {
+        const q = qStats[wi.idx];
+        if (!q) return '';
+        let stem = escapeHtml(q.stem || '');
+        (q.figures || []).forEach((fig, fIdx) => {
+          const m = `[[FIG_${fIdx}]]`;
+          const w = `<div class="tikz-fig">${fig}</div>`;
+          stem = stem.includes(m) ? stem.replace(m, w) : (stem + w);
+        });
+        let ans = '';
+        if (q.qtype === 'MCQ' || q.qtype === 'TF') {
+          ans = '<div class="q-opts">' + (q.options || []).map((o, oi) => {
+            const ok = (q.correct_indices || []).includes(oi);
+            const p = q.qtype === 'TF' ? String.fromCharCode(97 + oi) + ')' : (letters[oi] || oi + 1) + '.';
+            return `<div class="q-opt ${ok ? 'ok' : ''}"><b>${p}</b> ${escapeHtml(o)} ${ok ? '✅' : ''}</div>`;
+          }).join('') + '</div>';
+        } else {
+          ans = `<div style="margin-top:6px;color:#15803d;">✅ Đáp án đúng: <b>${escapeHtml(q.short_answer || '')}</b></div>`;
+        }
+        const exp = q.explanation
+          ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:13px;"><b>💡 Lời giải:</b> ${escapeHtml(q.explanation)}</div>`
+          : '';
+        return `<div class="q-card" style="border-left:4px solid #dc2626;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <b style="color:var(--primary);">Câu ${q.idx + 1}</b>
+            <span style="color:#dc2626;font-weight:700;font-size:13px;">HS chọn: ${escapeHtml(formatUserAns(q, wi.user_ans))} (Điểm: ${wi.earned}/${wi.max})</span>
+          </div>
+          <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;">${stem}</div>
+          ${ans}
+          ${exp}
+        </div>`;
+      }).join('');
+
+      document.getElementById('studentWrongModal').style.display = 'flex';
+      if (window.renderMathInElement) {
+        renderMathInElement(body, {
+          delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+          throwOnError: false
+        });
+      }
     }
 
     async function exportExcel() {

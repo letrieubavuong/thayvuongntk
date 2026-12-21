@@ -439,6 +439,75 @@ async def get_scores(code: str):
     return {"submissions": subs}
 
 
+@local_app.get("/local/wrong-analysis/{code}")
+async def get_wrong_analysis(code: str):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    subs = c.list_submissions(code)
+    questions = exam.get("questions", [])
+    total_subs = len(subs)
+
+    q_stats: List[Dict[str, Any]] = [
+        {
+            "idx": i,
+            "qtype": q.get("qtype", "MCQ"),
+            "stem": q.get("stem", ""),
+            "options": q.get("options", []),
+            "correct_indices": q.get("correct_indices", []),
+            "short_answer": q.get("short_answer", ""),
+            "explanation": q.get("explanation", ""),
+            "figures": q.get("figures", []),
+            "wrong_count": 0,
+            "total_count": total_subs,
+            "wrong_students": [],
+        }
+        for i, q in enumerate(questions)
+    ]
+
+    student_wrong_map: List[Dict[str, Any]] = []
+    for s_idx, s in enumerate(subs):
+        graded = grade_exam_answers(exam, s.get("answers") or {})
+        wrong_items = []
+        for item in graded["review"]:
+            q_i = item["idx"]
+            if not item["is_correct"] and q_i < len(q_stats):
+                q_stats[q_i]["wrong_count"] += 1
+                q_stats[q_i]["wrong_students"].append({
+                    "student_id": s.get("student_id", ""),
+                    "student_name": s.get("student_name", ""),
+                    "student_class": s.get("student_class", ""),
+                    "user_ans": item.get("user_ans"),
+                    "earned": item.get("earned", 0),
+                    "max": item.get("max", 0),
+                })
+                wrong_items.append({
+                    "idx": q_i,
+                    "qtype": item["qtype"],
+                    "user_ans": item.get("user_ans"),
+                    "earned": item.get("earned", 0),
+                    "max": item.get("max", 0),
+                })
+        student_wrong_map.append({
+            "sub_idx": s_idx,
+            "student_id": s.get("student_id", ""),
+            "student_name": s.get("student_name", ""),
+            "student_class": s.get("student_class", ""),
+            "score": s.get("score", 0),
+            "max_score": s.get("max_score", 10),
+            "wrong_count": len(wrong_items),
+            "wrong_items": wrong_items,
+        })
+
+    return {
+        "ok": True,
+        "total_submissions": total_subs,
+        "question_stats": q_stats,
+        "student_wrong_map": student_wrong_map,
+    }
+
+
 @local_app.get("/local/export-excel/{code}")
 async def export_excel(code: str):
     subs = _get_client().list_submissions(code)
