@@ -15,7 +15,7 @@ import threading
 import webbrowser
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 import uvicorn
@@ -165,6 +165,21 @@ class SupabaseClient:
             )
             r.raise_for_status()
 
+    def reset_student(self, code: str, student_id: str) -> None:
+        with httpx.Client(timeout=15) as c:
+            r1 = c.delete(
+                f"{self.url}/rest/v1/exam_sessions",
+                headers=self._headers(),
+                params={"exam_code": f"eq.{code}", "student_id": f"eq.{student_id}"},
+            )
+            r1.raise_for_status()
+            r2 = c.delete(
+                f"{self.url}/rest/v1/submissions",
+                headers=self._headers(),
+                params={"exam_code": f"eq.{code}", "student_id": f"eq.{student_id}"},
+            )
+            r2.raise_for_status()
+
 
 def _get_client() -> SupabaseClient:
     cfg = load_config()
@@ -182,6 +197,7 @@ class ConfigReq(BaseModel):
 
 class ParseReq(BaseModel):
     tex: str
+    base_dir: Optional[str] = None
 
 
 class PublishReq(BaseModel):
@@ -190,6 +206,7 @@ class PublishReq(BaseModel):
     duration_minutes: int = 45
     show_explanation: bool = True
     lock_until_all_done: bool = True
+    shuffle_per_student: bool = False
     sets: List[List[Dict[str, Any]]]
 
 
@@ -235,8 +252,29 @@ async def test_conn():
 
 @local_app.post("/local/parse")
 async def parse_tex(req: ParseReq):
-    qs, essays = parse_ex_test_with_stats(req.tex)
+    qs, essays = parse_ex_test_with_stats(req.tex, base_dir=req.base_dir)
     return {"questions": [asdict(q) for q in qs], "filtered_essays": essays}
+
+
+@local_app.post("/local/pick-tex")
+async def pick_tex_file():
+    import tkinter as tk
+    from tkinter import filedialog
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.askopenfilename(filetypes=[("LaTeX ex_test", "*.tex *.txt"), ("All files", "*.*")])
+    root.destroy()
+    if not path:
+        return {"ok": False}
+    p = Path(path)
+    return {
+        "ok": True,
+        "title": p.stem,
+        "base_dir": str(p.parent),
+        "tex": p.read_text(encoding="utf-8", errors="replace"),
+    }
 
 
 @local_app.post("/local/publish")
@@ -263,6 +301,7 @@ async def publish_sets(req: PublishReq):
                 "duration_minutes": max(1, int(req.duration_minutes)),
                 "show_explanation": bool(req.show_explanation),
                 "lock_until_all_done": bool(req.lock_until_all_done),
+                "shuffle_per_student": bool(req.shuffle_per_student),
                 "questions": clean_qs,
             })
             links.append({"code": code, "url": f"{web_url}/?code={code}"})
@@ -352,6 +391,12 @@ async def del_exam(code: str):
 async def monitor_exam(code: str):
     sessions = _get_client().list_sessions(code)
     return {"sessions": sessions}
+
+
+@local_app.post("/local/reset-student/{code}/{student_id}")
+async def reset_student(code: str, student_id: str):
+    _get_client().reset_student(code.strip().upper(), student_id.strip().upper())
+    return {"ok": True}
 
 
 class AddTimeReq(BaseModel):

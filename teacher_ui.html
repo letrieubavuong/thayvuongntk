@@ -203,8 +203,8 @@
         <!-- Left: Input & Config -->
         <div>
           <div class="card">
-            <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
-              📂 Bấm chọn hoặc kéo thả file <b>.tex</b> vào đây (tự biên dịch TikZ trên máy)
+            <div class="dropzone" id="dropzone" onclick="pickTexViaDesktop()">
+              📂 Bấm chọn hoặc kéo thả file <b>.tex</b> vào đây (tự biên dịch TikZ & ảnh \includegraphics)
               <input type="file" id="fileInput" accept=".tex,.txt" style="display:none" onchange="readTexFile(this.files[0])" />
             </div>
             <textarea id="texInput" placeholder="Hoặc dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
@@ -217,8 +217,11 @@
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
             </label>
-            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="lockUntilAllDone" checked style="width:auto;" /> 🔒 Chỉ cho xem đáp án khi tất cả HS đã nộp / Kết thúc bài thi
+            </label>
+            <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="shufflePerStudent" style="width:auto;" /> 🔀 Trộn thứ tự câu hỏi & đáp án theo từng HS (tắt để dễ sửa bài chung cả lớp)
             </label>
           </div>
 
@@ -344,6 +347,7 @@
               <th>Số lần vi phạm</th>
               <th>Chi tiết giám sát</th>
               <th>Điểm / 10</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody id="monTableBody"></tbody>
@@ -502,8 +506,26 @@
       if (e.dataTransfer.files.length) readTexFile(e.dataTransfer.files[0]);
     });
 
+    let currentBaseDir = null;
+
+    async function pickTexViaDesktop() {
+      try {
+        const r = await fetch('/local/pick-tex', { method: 'POST' });
+        const d = await r.json();
+        if (d.ok) {
+          currentBaseDir = d.base_dir || null;
+          document.getElementById('texInput').value = d.tex;
+          if (d.title) document.getElementById('examTitle').value = d.title;
+          parseTex();
+        }
+      } catch (e) {
+        document.getElementById('fileInput').click();
+      }
+    }
+
     async function readTexFile(file) {
       if (!file) return;
+      currentBaseDir = null;
       document.getElementById('texInput').value = await file.text();
       document.getElementById('examTitle').value = file.name.replace(/\.[^.]+$/, '');
       parseTex();
@@ -519,7 +541,7 @@
       const r = await fetch('/local/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tex })
+        body: JSON.stringify({ tex, base_dir: currentBaseDir })
       });
       const data = await r.json();
       allQuestions = (data.questions || []).map((q, i) => ({ ...q, _uid: i }));
@@ -711,6 +733,7 @@
           duration_minutes: parseInt(document.getElementById('examDuration').value || '45', 10),
           show_explanation: document.getElementById('showExplain').checked,
           lock_until_all_done: document.getElementById('lockUntilAllDone').checked,
+          shuffle_per_student: document.getElementById('shufflePerStudent').checked,
           sets: examSets
         })
       });
@@ -1007,8 +1030,21 @@
           <td>${v > 0 ? `<span style="background:#fee2e2;color:#dc2626;padding:3px 10px;border-radius:999px;font-weight:800;">🚨 ${v} lần</span>` : '<span style="background:#dcfce7;color:#15803d;padding:3px 10px;border-radius:999px;font-weight:700;">0 lần</span>'}</td>
           <td style="font-weight:600;color:${alerts.length ? '#dc2626' : '#16a34a'};">${alerts.join(' | ') || '🛡️ Bình thường'}</td>
           <td><b>${sc}</b></td>
+          <td><button class="btn" style="padding:4px 9px;font-size:12px;" onclick="resetStudent('${escapeHtml(code)}','${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🔄 Cho thi lại</button></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+      }).join('') || '<tr><td colspan="9" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+    }
+
+    async function resetStudent(code, sid, name) {
+      if (!confirm(`Cho học sinh ${name} (${sid}) thi lại từ đầu đề ${code}?\nBài làm và phiên cũ của em này sẽ bị xóa để em vào làm lại.`)) return;
+      const r = await fetch(`/local/reset-student/${encodeURIComponent(code)}/${encodeURIComponent(sid)}`, { method: 'POST' });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`✅ Đã mở lại lượt thi cho ${name} (${sid})! Em chỉ cần tải lại trang là vào làm lại từ đầu được ngay.`);
+        fetchMonitor();
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi mở lại lượt thi.'));
+      }
     }
 
     let lastWrongAnalysis = null;

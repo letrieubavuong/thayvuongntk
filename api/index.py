@@ -72,6 +72,7 @@ class CreateExamReq(BaseModel):
     duration_minutes: int = 45
     show_explanation: bool = True
     lock_until_all_done: bool = True
+    shuffle_per_student: bool = False
     questions: List[Dict[str, Any]]
 
 
@@ -191,6 +192,7 @@ async def admin_create_exam(
         "duration_minutes": max(1, int(req.duration_minutes)),
         "show_explanation": bool(req.show_explanation),
         "lock_until_all_done": bool(req.lock_until_all_done),
+        "shuffle_per_student": bool(req.shuffle_per_student),
         "questions": req.questions,
     }
     try:
@@ -259,7 +261,7 @@ async def admin_monitor_exam(
 
 
 @app.get("/api/exams/{code}")
-async def student_get_exam(code: str):
+async def student_get_exam(code: str, student_id: Optional[str] = None):
     try:
         exam = await get_exam(code)
     except httpx.HTTPStatusError as e:
@@ -273,22 +275,36 @@ async def student_get_exam(code: str):
         raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
 
     # Strip answers & explanations before sending to student browser
+    do_shuffle = bool(exam.get("shuffle_per_student", False)) and bool((student_id or "").strip())
+    sid_seed = (student_id or "").strip().upper()
     safe_questions = []
     for idx, q in enumerate(exam.get("questions", [])):
+        opts = list(q.get("options", []))
+        opt_order = list(range(len(opts)))
+        if do_shuffle and q.get("qtype") == "MCQ" and len(opts) > 1:
+            rng_opt = random.Random(f"{exam['code']}::{sid_seed}::opt::{idx}")
+            rng_opt.shuffle(opt_order)
+            opts = [opts[i] for i in opt_order]
         safe_questions.append(
             {
                 "idx": idx,
                 "qtype": q.get("qtype", "MCQ"),
                 "stem": q.get("stem", ""),
-                "options": q.get("options", []),
+                "options": opts,
+                "option_order": opt_order,
                 "figures": q.get("figures", []),
             }
         )
+
+    if do_shuffle and len(safe_questions) > 1:
+        rng_q = random.Random(f"{exam['code']}::{sid_seed}::q")
+        rng_q.shuffle(safe_questions)
 
     return {
         "code": exam["code"],
         "title": exam["title"],
         "duration_minutes": exam.get("duration_minutes", 45),
+        "shuffle_per_student": bool(exam.get("shuffle_per_student", False)),
         "questions": safe_questions,
     }
 
@@ -459,6 +475,7 @@ def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[st
         }
         if exam.get("show_explanation", True):
             item_review["explanation"] = q.get("explanation", "")
+            item_review["explanation_figures"] = q.get("explanation_figures", [])
         review.append(item_review)
 
     raw_max = max_score

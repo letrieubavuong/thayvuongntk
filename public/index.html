@@ -538,8 +538,8 @@
     function countAnswered() {
       let c = 0;
       if (!currentExam) return 0;
-      currentExam.questions.forEach((q, idx) => {
-        const v = answers[idx];
+      currentExam.questions.forEach((q) => {
+        const v = answers[q.idx];
         if (q.qtype === 'MCQ' && v !== undefined && v !== null) c++;
         else if (q.qtype === 'TF' && Array.isArray(v) && v.some(x => x !== null)) c++;
         else if (q.qtype === 'BLANK' && typeof v === 'string' && v.trim().length > 0) c++;
@@ -559,27 +559,18 @@
       return currentExam && currentStudentId ? `ex_test_draft_${currentExam.code}_${currentStudentId}` : '';
     }
 
+    let draftSyncTimer = null;
+
     function saveDraftLocal() {
       const k = draftKey();
       if (!k) return;
       try {
         localStorage.setItem(k, JSON.stringify({ answers, updatedAt: Date.now() }));
-        if (isExamActive && typeof hdata.announcement === 'string') {
-          const box = document.getElementById('teacherNotice');
-          const txt = document.getElementById('teacherNoticeText');
-          if (hdata.announcement.trim()) {
-            txt.textContent = hdata.announcement;
-            box.style.display = 'block';
-            if (hdata.announcement !== lastSeenAnnouncement) {
-              lastSeenAnnouncement = hdata.announcement;
-              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-          } else {
-            box.style.display = 'none';
-            lastSeenAnnouncement = '';
-          }
-        }
       } catch (e) {}
+      if (isExamActive) {
+        if (draftSyncTimer) clearTimeout(draftSyncTimer);
+        draftSyncTimer = setTimeout(sendHeartbeat, 2000);
+      }
     }
 
     function clearDraftLocal() {
@@ -603,19 +594,21 @@
       }
 
       if (!currentExam) return;
-      currentExam.questions.forEach((q, idx) => {
-        const v = merged[String(idx)] !== undefined ? merged[String(idx)] : merged[idx];
+      currentExam.questions.forEach((q, dispIdx) => {
+        const v = merged[String(q.idx)] !== undefined ? merged[String(q.idx)] : merged[q.idx];
         if (v === undefined || v === null) return;
         if (q.qtype === 'MCQ') {
-          selectMcq(idx, Number(v), true);
+          const origOpt = Number(v);
+          const dispOpt = q.option_order ? q.option_order.indexOf(origOpt) : origOpt;
+          if (dispOpt >= 0) selectMcq(dispIdx, dispOpt, true);
         } else if (q.qtype === 'TF' && Array.isArray(v)) {
           v.forEach((val, sIdx) => {
-            if (val !== null && val !== undefined) selectTf(idx, sIdx, Boolean(val), true);
+            if (val !== null && val !== undefined) selectTf(dispIdx, sIdx, Boolean(val), true);
           });
         } else if (q.qtype === 'BLANK' && typeof v === 'string') {
-          const inp = document.getElementById(`blank-${idx}`);
+          const inp = document.getElementById(`blank-${dispIdx}`);
           if (inp) inp.value = v;
-          setBlank(idx, v, true);
+          setBlank(dispIdx, v, true);
         }
       });
       updateProgressUI();
@@ -676,7 +669,8 @@
     function triggerWarning(reason) {
       if (!isExamActive) return;
       violationCount++;
-      lastWarning = reason;
+      const nowTime = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+      lastWarning = `[${nowTime}] ${reason}`;
       document.getElementById('cheatMsg').innerHTML =
         `<b>${escapeHtml(reason)}</b><br><br>Hệ thống đã ghi nhận lần cảnh báo thứ <b>${violationCount}</b> và báo ngay về màn hình Giáo viên. Vui lòng tập trung làm bài!`;
       document.getElementById('cheatModal').style.display = 'flex';
@@ -777,7 +771,7 @@
       localStorage.setItem('ex_test_student_name', name);
       localStorage.setItem('ex_test_student_class', sclass);
 
-      const r = await fetch(`/api/exams/${encodeURIComponent(code)}`);
+      const r = await fetch(`/api/exams/${encodeURIComponent(code)}?student_id=${encodeURIComponent(currentStudentId)}`);
       const rtext = await r.text();
       let rdata = {};
       try { rdata = JSON.parse(rtext); } catch (e) {}
@@ -836,7 +830,7 @@
             </div>
           `).join('') + `</div>`;
         } else if (q.qtype === 'TF') {
-          answers[idx] = new Array(q.options.length).fill(null);
+          answers[q.idx] = new Array(q.options.length).fill(null);
           body = q.options.map((stmt, sIdx) => `
             <div class="tf-row">
               <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
@@ -868,32 +862,36 @@
       renderMath(container);
     }
 
-    function selectMcq(qIdx, oIdx, skipSave = false) {
-      answers[qIdx] = oIdx;
-      const q = currentExam.questions[qIdx];
+    function selectMcq(dispIdx, dispOptIdx, skipSave = false) {
+      const q = currentExam.questions[dispIdx];
+      const origOpt = q.option_order ? q.option_order[dispOptIdx] : dispOptIdx;
+      answers[q.idx] = origOpt;
       q.options.forEach((_, i) => {
-        document.getElementById(`opt-${qIdx}-${i}`).classList.toggle('selected', i === oIdx);
-        document.getElementById(`rad-${qIdx}-${i}`).checked = (i === oIdx);
+        document.getElementById(`opt-${dispIdx}-${i}`).classList.toggle('selected', i === dispOptIdx);
+        document.getElementById(`rad-${dispIdx}-${i}`).checked = (i === dispOptIdx);
       });
-      document.getElementById(`nav-${qIdx}`).classList.add('done');
+      document.getElementById(`nav-${dispIdx}`).classList.add('done');
       updateProgressUI();
       if (!skipSave) saveDraftLocal();
     }
 
-    function selectTf(qIdx, sIdx, val, skipSave = false) {
-      answers[qIdx][sIdx] = val;
-      document.getElementById(`tf-${qIdx}-${sIdx}-t`).classList.toggle('active-true', val === true);
-      document.getElementById(`tf-${qIdx}-${sIdx}-f`).classList.toggle('active-false', val === false);
-      if (answers[qIdx].some(v => v !== null)) {
-        document.getElementById(`nav-${qIdx}`).classList.add('done');
+    function selectTf(dispIdx, sIdx, val, skipSave = false) {
+      const q = currentExam.questions[dispIdx];
+      if (!Array.isArray(answers[q.idx])) answers[q.idx] = new Array(q.options.length).fill(null);
+      answers[q.idx][sIdx] = val;
+      document.getElementById(`tf-${dispIdx}-${sIdx}-t`).classList.toggle('active-true', val === true);
+      document.getElementById(`tf-${dispIdx}-${sIdx}-f`).classList.toggle('active-false', val === false);
+      if (answers[q.idx].some(v => v !== null)) {
+        document.getElementById(`nav-${dispIdx}`).classList.add('done');
       }
       updateProgressUI();
       if (!skipSave) saveDraftLocal();
     }
 
-    function setBlank(qIdx, val, skipSave = false) {
-      answers[qIdx] = val;
-      document.getElementById(`nav-${qIdx}`).classList.toggle('done', val.trim().length > 0);
+    function setBlank(dispIdx, val, skipSave = false) {
+      const q = currentExam.questions[dispIdx];
+      answers[q.idx] = val;
+      document.getElementById(`nav-${dispIdx}`).classList.toggle('done', val.trim().length > 0);
       updateProgressUI();
       if (!skipSave) saveDraftLocal();
     }
@@ -948,13 +946,15 @@
             </div>
           `;
         } else {
-          bodyContent = (resData.review || []).map((item, idx) => {
-            const q = currentExam.questions[idx];
+          bodyContent = currentExam.questions.map((q, dispIdx) => {
+            const item = (resData.review || []).find(r => r.idx === q.idx) || (resData.review || [])[dispIdx];
+            if (!item) return '';
             let detail = '';
             if (q.qtype === 'MCQ') {
               detail = q.options.map((opt, oIdx) => {
-                const isCorrect = item.correct_indices.includes(oIdx);
-                const isUser = item.user_ans === oIdx;
+                const origOpt = q.option_order ? q.option_order[oIdx] : oIdx;
+                const isCorrect = item.correct_indices.includes(origOpt);
+                const isUser = item.user_ans === origOpt;
                 let cls = '';
                 if (isCorrect) cls = 'correct';
                 else if (isUser) cls = 'wrong';
@@ -974,10 +974,19 @@
               detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
             }
 
-            const expHtml = item.explanation ? `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${escapeHtml(item.explanation)}</div>` : '';
+            let expHtml = '';
+            if (item.explanation) {
+              let expBody = escapeHtml(item.explanation);
+              (item.explanation_figures || []).forEach((efig, eIdx) => {
+                const mk = `[[EXP_FIG_${eIdx}]]`;
+                const w = `<div class="tikz-fig">${efig}</div>`;
+                expBody = expBody.includes(mk) ? expBody.replace(mk, w) : (expBody + w);
+              });
+              expHtml = `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${expBody}</div>`;
+            }
             return `<div class="card">
               <div class="q-header">
-                <span class="q-num">Câu ${idx + 1}</span>
+                <span class="q-num">Câu ${dispIdx + 1}</span>
                 <span class="q-badge" style="background:${item.is_correct ? '#dcfce7' : '#f1f5f9'};color:${item.is_correct ? '#15803d' : '#475569'};">Điểm: ${item.earned} / ${item.max}</span>
               </div>
               <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
@@ -1013,22 +1022,7 @@
               clearInterval(pollUnlock);
               renderResultView({ ...udata, answers_locked: false });
             }
-            if (isExamActive && typeof hdata.announcement === 'string') {
-          const box = document.getElementById('teacherNotice');
-          const txt = document.getElementById('teacherNoticeText');
-          if (hdata.announcement.trim()) {
-            txt.textContent = hdata.announcement;
-            box.style.display = 'block';
-            if (hdata.announcement !== lastSeenAnnouncement) {
-              lastSeenAnnouncement = hdata.announcement;
-              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-          } else {
-            box.style.display = 'none';
-            lastSeenAnnouncement = '';
-          }
-        }
-      } catch (e) {}
+          } catch (e) {}
         }, 5000);
       }
     }

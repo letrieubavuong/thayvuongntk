@@ -58,3 +58,4 @@ alter table exam_sessions add column if not exists draft_answers jsonb not null 
 alter table exams add column if not exists is_closed boolean not null default false;
 alter table exams add column if not exists lock_until_all_done boolean not null default true;
 alter table exams add column if not exists announcement text not null default '';
+alter table exams add column if not exists shuffle_per_student boolean not null default false;

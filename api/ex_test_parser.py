@@ -11,9 +11,11 @@ Supports:
 
 from __future__ import annotations
 
+import base64
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 try:
@@ -32,6 +34,7 @@ class ParsedQuestion:
     short_answer: str = ""
     explanation: str = ""
     figures: List[str] = field(default_factory=list)
+    explanation_figures: List[str] = field(default_factory=list)
     has_figure: bool = False
     warnings: List[str] = field(default_factory=list)
     raw: str = ""
@@ -259,7 +262,7 @@ def _unwrap_immini(text: str) -> Tuple[str, bool]:
 
 
 def _extract_loigiai(text: str) -> Tuple[str, str]:
-    """Extract \\loigiai{...} from question body. Returns (body_without_loigiai, explanation)."""
+    """Extract raw \\loigiai{...} from question body. Returns (body_without_loigiai, raw_explanation)."""
     m = re.search(r"\\loigiai(?![a-zA-Z])", text)
     if not m:
         return text, ""
@@ -267,7 +270,7 @@ def _extract_loigiai(text: str) -> Tuple[str, str]:
     if inner is None:
         return text, ""
     body = (text[: m.start()] + text[end_pos:]).strip()
-    return body, clean_latex_text(inner)
+    return body, inner
 
 
 def _strip_true_marker(opt: str) -> Tuple[str, bool]:
@@ -335,7 +338,97 @@ def _split_latex_respecting_math(text: str, sep: str) -> List[str]:
     return parts
 
 
-def _convert_tables_to_figures(block: str, figures: List[str]) -> str:
+def _resolve_includegraphics(
+    text: str,
+    figures: List[str],
+    warnings: List[str],
+    base_dir: Optional[str],
+    marker_prefix: str = "FIG",
+) -> str:
+    """Resolve \\includegraphics[...]{path} into base64 <img> inside figures[] if file exists."""
+    pat = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}")
+    mime_map = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+        ".svg": "image/svg+xml",
+    }
+
+    def _repl(m: re.Match) -> str:
+        rel_path = m.group(1).strip()
+        if base_dir and rel_path:
+            base = Path(base_dir)
+            candidates = [base / rel_path]
+            if not Path(rel_path).suffix:
+                for ext in (".png", ".jpg", ".jpeg", ".webp", ".svg"):
+                    candidates.append(base / (rel_path + ext))
+            for cand in candidates:
+                if cand.is_file():
+                    ext = cand.suffix.lower()
+                    mime = mime_map.get(ext, "image/png")
+                    if ext == ".svg":
+                        svg_txt = cand.read_text(encoding="utf-8", errors="ignore")
+                        svg_txt = re.sub(r"<\?xml[^>]*\?>\s*", "", svg_txt).strip()
+                        fig_html = svg_txt
+                    else:
+                        b64 = base64.b64encode(cand.read_bytes()).decode("ascii")
+                        fig_html = f'<img src="data:{mime};base64,{b64}" alt="{cand.name}" style="max-width:100%;height:auto;border-radius:6px;" />'
+                    fig_idx = len(figures)
+                    figures.append(fig_html)
+                    return f"\n[[{marker_prefix}_{fig_idx}]]\n"
+        warnings.append(f"Không tìm thấy ảnh \\includegraphics{{{rel_path}}} — cần chèn thủ công.")
+        return " [Hình ảnh] "
+
+    return pat.sub(_repl, text)
+
+
+def _process_visuals(
+    text: str,
+    figures: List[str],
+    warnings: List[str],
+    extra_preamble: str,
+    base_dir: Optional[str],
+    marker_prefix: str = "FIG",
+) -> str:
+    """Compile TikZ, resolve \\includegraphics, and convert tabular/longtable in text."""
+    tikz_pattern = re.compile(r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", re.DOTALL)
+    tikz_matches = list(tikz_pattern.finditer(text))
+
+    if tikz_matches:
+        codes = [m.group(0) for m in tikz_matches]
+        if len(codes) == 1:
+            rendered_list = [compile_tikz_to_html(codes[0], extra_preamble=extra_preamble)]
+        else:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                rendered_list = list(
+                    pool.map(lambda c: compile_tikz_to_html(c, extra_preamble=extra_preamble), codes)
+                )
+
+        parts: List[str] = []
+        last_end = 0
+        for m, rendered in zip(tikz_matches, rendered_list):
+            parts.append(text[last_end : m.start()])
+            if rendered:
+                fig_idx = len(figures)
+                figures.append(rendered)
+                parts.append(f"\n[[{marker_prefix}_{fig_idx}]]\n")
+            else:
+                warnings.append("Không biên dịch được hình TikZ (cần LaTeX/dvisvgm trên máy tạo đề).")
+                parts.append(" [Hình vẽ TikZ] ")
+            last_end = m.end()
+        parts.append(text[last_end:])
+        text = "".join(parts)
+
+    if re.search(r"\\includegraphics", text):
+        text = _resolve_includegraphics(text, figures, warnings, base_dir, marker_prefix=marker_prefix)
+
+    text = _convert_tables_to_figures(text, figures, marker_prefix=marker_prefix)
+    return text
+
+
+def _convert_tables_to_figures(block: str, figures: List[str], marker_prefix: str = "FIG") -> str:
     """Convert \\begin{tabular}{...}...\\end{tabular} and \\begin{longtable}{...}...\\end{longtable}
     into HTML <table> elements stored in figures[] with [[FIG_i]] markers.
     """
@@ -387,7 +480,7 @@ def _convert_tables_to_figures(block: str, figures: List[str]) -> str:
             tbl_html = '<table class="latex-table" style="border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0;">' + "".join(html_rows) + "</table>"
             fig_idx = len(figures)
             figures.append(tbl_html)
-            replacement = f"\n[[FIG_{fig_idx}]]\n"
+            replacement = f"\n[[{marker_prefix}_{fig_idx}]]\n"
         else:
             replacement = ""
         block = block[: m.start()] + replacement + block[end_idx + len(end_tag) :]
@@ -396,7 +489,7 @@ def _convert_tables_to_figures(block: str, figures: List[str]) -> str:
 
 
 def parse_single_ex_block(
-    block: str, index: int, extra_preamble: str = ""
+    block: str, index: int, extra_preamble: str = "", base_dir: Optional[str] = None
 ) -> Optional[ParsedQuestion]:
     """Parse the inside of a \\begin{ex}...\\end{ex} block.
     Returns None if the block is an essay (tự luận) question without \\choice/\\choiceTF/\\shortans.
@@ -409,8 +502,8 @@ def parse_single_ex_block(
     if opt_src is not None:
         block = block[after_src:]
 
-    # Extract \loigiai{...}
-    block, explanation = _extract_loigiai(block)
+    # Extract raw \loigiai{...}
+    block, raw_explanation = _extract_loigiai(block)
 
     # Filter out essay (tự luận) questions before compiling TikZ
     m_tf = re.search(r"\\choiceTFt?(?![a-zA-Z])", block)
@@ -426,42 +519,17 @@ def parse_single_ex_block(
     block, immini_fig = _unwrap_immini(block)
     has_figure = has_figure or immini_fig
 
-    # Compile TikZ figures into inline SVG / PNG (parallelized when multiple figures exist)
     figures: List[str] = []
-    tikz_pattern = re.compile(r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", re.DOTALL)
-    tikz_matches = list(tikz_pattern.finditer(block))
+    block = _process_visuals(block, figures, warnings, extra_preamble, base_dir, marker_prefix="FIG")
 
-    if tikz_matches:
-        codes = [m.group(0) for m in tikz_matches]
-        if len(codes) == 1:
-            rendered_list = [compile_tikz_to_html(codes[0], extra_preamble=extra_preamble)]
-        else:
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                rendered_list = list(
-                    pool.map(lambda c: compile_tikz_to_html(c, extra_preamble=extra_preamble), codes)
-                )
-
-        parts: List[str] = []
-        last_end = 0
-        for m, rendered in zip(tikz_matches, rendered_list):
-            parts.append(block[last_end : m.start()])
-            if rendered:
-                fig_idx = len(figures)
-                figures.append(rendered)
-                parts.append(f"\n[[FIG_{fig_idx}]]\n")
-            else:
-                warnings.append("Không biên dịch được hình TikZ (cần LaTeX/dvisvgm trên máy tạo đề).")
-                parts.append(" [Hình vẽ TikZ] ")
-            last_end = m.end()
-        parts.append(block[last_end:])
-        block = "".join(parts)
-
-    if re.search(r"\\includegraphics", block):
-        block = re.sub(r"\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}", " [Hình ảnh] ", block)
-        warnings.append("Câu hỏi có \\includegraphics — cần chèn ảnh thủ công nếu cần.")
-
-    # Convert tabular / longtable into HTML tables inside figures[]
-    block = _convert_tables_to_figures(block, figures)
+    explanation_figures: List[str] = []
+    explanation = ""
+    if raw_explanation:
+        exp_unwrapped, _ = _unwrap_immini(raw_explanation)
+        exp_processed = _process_visuals(
+            exp_unwrapped, explanation_figures, warnings, extra_preamble, base_dir, marker_prefix="EXP_FIG"
+        )
+        explanation = clean_latex_text(exp_processed)
 
     # Re-locate choice macros after TikZ/table replacement
     m_tf = re.search(r"\\choiceTFt?(?![a-zA-Z])", block)
@@ -493,6 +561,7 @@ def parse_single_ex_block(
             correct_indices=correct_indices,
             explanation=explanation,
             figures=figures,
+            explanation_figures=explanation_figures,
             has_figure=has_figure,
             warnings=warnings,
             raw=raw,
@@ -525,6 +594,7 @@ def parse_single_ex_block(
             correct_indices=correct_indices,
             explanation=explanation,
             figures=figures,
+            explanation_figures=explanation_figures,
             has_figure=has_figure,
             warnings=warnings,
             raw=raw,
@@ -549,6 +619,7 @@ def parse_single_ex_block(
             short_answer=ans,
             explanation=explanation,
             figures=figures,
+            explanation_figures=explanation_figures,
             has_figure=has_figure,
             warnings=warnings,
             raw=raw,
@@ -557,7 +628,9 @@ def parse_single_ex_block(
     return None
 
 
-def parse_ex_test_with_stats(tex_content: str) -> Tuple[List[ParsedQuestion], int]:
+def parse_ex_test_with_stats(
+    tex_content: str, base_dir: Optional[str] = None
+) -> Tuple[List[ParsedQuestion], int]:
     """Parse all non-essay \\begin{ex}...\\end{ex} blocks (with parallel TikZ compilation).
     Returns (questions, filtered_essay_count).
     """
@@ -569,7 +642,9 @@ def parse_ex_test_with_stats(tex_content: str) -> Tuple[List[ParsedQuestion], in
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(
             pool.map(
-                lambda args: parse_single_ex_block(args[1], args[0] + 1, extra_preamble=extra_preamble),
+                lambda args: parse_single_ex_block(
+                    args[1], args[0] + 1, extra_preamble=extra_preamble, base_dir=base_dir
+                ),
                 enumerate(blocks),
             )
         )
