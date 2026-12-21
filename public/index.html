@@ -599,22 +599,7 @@
               merged = { ...merged, ...parsed.answers };
             }
           }
-          if (isExamActive && typeof hdata.announcement === 'string') {
-          const box = document.getElementById('teacherNotice');
-          const txt = document.getElementById('teacherNoticeText');
-          if (hdata.announcement.trim()) {
-            txt.textContent = hdata.announcement;
-            box.style.display = 'block';
-            if (hdata.announcement !== lastSeenAnnouncement) {
-              lastSeenAnnouncement = hdata.announcement;
-              box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-          } else {
-            box.style.display = 'none';
-            lastSeenAnnouncement = '';
-          }
-        }
-      } catch (e) {}
+        } catch (e) {}
       }
 
       if (!currentExam) return;
@@ -666,7 +651,7 @@
           document.getElementById('timerBox').classList.toggle('low', remainingSec <= 60);
           updateTimerDisplay();
           const info = document.getElementById('headerInfo');
-          if (info && !info.textContent.includes('(+giờ)')) {
+          if (info && !info.textContent.includes('Đã cộng giờ')) {
             info.textContent += ' • ⏱️ Đã cộng giờ';
           }
         }
