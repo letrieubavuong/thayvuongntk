@@ -82,14 +82,36 @@ class SupabaseClient:
             r = c.get(f"{self.url}/rest/v1/exams", headers=self._headers(), params={"select": "code", "limit": "1"})
             r.raise_for_status()
 
+    def _post_with_column_fallback(
+        self, table: str, payload: Dict[str, Any], optional_cols: tuple[str, ...], timeout: int = 15
+    ) -> None:
+        data = dict(payload)
+        with httpx.Client(timeout=timeout) as c:
+            headers = self._headers("resolution=merge-duplicates,return=representation")
+            r = c.post(f"{self.url}/rest/v1/{table}", headers=headers, json=data)
+            for _ in range(len(optional_cols)):
+                if r.status_code != 400:
+                    break
+                err_txt = r.text
+                removed = False
+                for col in optional_cols:
+                    if col in data and col in err_txt:
+                        data.pop(col, None)
+                        removed = True
+                        break
+                if not removed:
+                    break
+                r = c.post(f"{self.url}/rest/v1/{table}", headers=headers, json=data)
+            if r.status_code >= 400:
+                raise RuntimeError(f"Supabase HTTP {r.status_code}: {r.text[:300]}")
+
     def save_exam(self, exam: Dict[str, Any]) -> None:
-        with httpx.Client(timeout=30) as c:
-            r = c.post(
-                f"{self.url}/rest/v1/exams",
-                headers=self._headers("resolution=merge-duplicates,return=representation"),
-                json=exam,
-            )
-            r.raise_for_status()
+        self._post_with_column_fallback(
+            "exams",
+            exam,
+            ("shuffle_per_student", "lock_until_all_done", "is_closed", "announcement"),
+            timeout=30,
+        )
 
     def list_exams(self) -> List[Dict[str, Any]]:
         with httpx.Client(timeout=15) as c:
@@ -157,13 +179,12 @@ class SupabaseClient:
             r.raise_for_status()
 
     def upsert_session(self, sess: Dict[str, Any]) -> None:
-        with httpx.Client(timeout=15) as c:
-            r = c.post(
-                f"{self.url}/rest/v1/exam_sessions",
-                headers=self._headers("resolution=merge-duplicates,return=representation"),
-                json=sess,
-            )
-            r.raise_for_status()
+        self._post_with_column_fallback(
+            "exam_sessions",
+            sess,
+            ("violation_count", "idle_seconds", "last_warning", "draft_answers"),
+            timeout=15,
+        )
 
     def reset_student(self, code: str, student_id: str) -> None:
         with httpx.Client(timeout=15) as c:
