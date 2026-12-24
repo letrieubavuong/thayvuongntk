@@ -231,9 +231,9 @@ class PublishReq(BaseModel):
     base_code: str = ""
     base_title: str = "Đề kiểm tra"
     duration_minutes: int = 45
-    show_explanation: bool = True
+    show_explanation: bool = False
     lock_until_all_done: bool = True
-    shuffle_per_student: bool = False
+    shuffle_per_student: bool = True
     allowed_students: List[Dict[str, str]] = []
     mode: str = "exam"
     assigned_at: str = ""
@@ -651,9 +651,9 @@ async def clone_exam(code: str, req: CloneReq):
         "code": new_code,
         "title": new_title,
         "duration_minutes": exam.get("duration_minutes", 45),
-        "show_explanation": exam.get("show_explanation", True),
+        "show_explanation": exam.get("show_explanation", False),
         "lock_until_all_done": exam.get("lock_until_all_done", True),
-        "shuffle_per_student": exam.get("shuffle_per_student", False),
+        "shuffle_per_student": exam.get("shuffle_per_student", True),
         "allowed_students": exam.get("allowed_students", []),
         "mode": target_mode,
         "assigned_at": req.assigned_at.strip(),

@@ -217,13 +217,13 @@
               <div class="field"><label>Phút</label><input type="number" id="examDuration" value="45" min="1" /></div>
             </div>
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
-              <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
+              <input type="checkbox" id="showExplain" style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
             </label>
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="lockUntilAllDone" checked style="width:auto;" /> 🔒 Chỉ cho xem đáp án khi tất cả HS đã nộp / Kết thúc bài thi
             </label>
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="shufflePerStudent" style="width:auto;" /> 🔀 Trộn thứ tự câu hỏi & đáp án theo từng HS (tắt để dễ sửa bài chung cả lớp)
+              <input type="checkbox" id="shufflePerStudent" checked style="width:auto;" /> 🔀 Trộn thứ tự câu hỏi & đáp án theo từng HS (chống hỏi bài)
             </label>
           </div>
 
@@ -939,9 +939,9 @@
             base_code: code,
             base_title: title,
             duration_minutes: 999,
-            show_explanation: true,
+            show_explanation: false,
             lock_until_all_done: false,
-            shuffle_per_student: false,
+            shuffle_per_student: true,
             allowed_students: parseRosterText(),
             mode: 'homework',
             assigned_at: assignedAt,
@@ -1055,9 +1055,9 @@
             base_code: code,
             base_title: title,
             duration_minutes: 60,
-            show_explanation: true,
+            show_explanation: false,
             lock_until_all_done: false,
-            shuffle_per_student: false,
+            shuffle_per_student: true,
             allowed_students: parseRosterText(),
             mode: 'game',
             sets: [examSets[0]]

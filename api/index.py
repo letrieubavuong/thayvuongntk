@@ -70,9 +70,9 @@ class CreateExamReq(BaseModel):
     code: Optional[str] = None
     title: str
     duration_minutes: int = 45
-    show_explanation: bool = True
+    show_explanation: bool = False
     lock_until_all_done: bool = True
-    shuffle_per_student: bool = False
+    shuffle_per_student: bool = True
     allowed_students: List[Dict[str, str]] = []
     mode: str = "exam"  # "exam" | "homework" | "game"
     assigned_at: str = ""
@@ -292,7 +292,7 @@ async def student_get_exam(code: str, student_id: Optional[str] = None):
         raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
 
     # Strip answers & explanations before sending to student browser
-    do_shuffle = bool(exam.get("shuffle_per_student", False)) and bool((student_id or "").strip())
+    do_shuffle = bool(exam.get("shuffle_per_student", True)) and bool((student_id or "").strip())
     sid_seed = (student_id or "").strip().upper()
     safe_questions = []
     for idx, q in enumerate(exam.get("questions", [])):
@@ -522,6 +522,7 @@ def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[st
             part3_score += earned
 
         max_score += q_max
+        show_exp = bool(exam.get("show_explanation", False))
         item_review: Dict[str, Any] = {
             "idx": idx,
             "qtype": qtype,
@@ -529,10 +530,10 @@ def grade_exam_answers(exam: Dict[str, Any], answers: Dict[str, Any]) -> Dict[st
             "max": q_max,
             "is_correct": is_correct,
             "user_ans": user_ans,
-            "correct_indices": q.get("correct_indices", []),
-            "short_answer": q.get("short_answer", ""),
+            "correct_indices": q.get("correct_indices", []) if show_exp else [],
+            "short_answer": q.get("short_answer", "") if show_exp else "",
         }
-        if exam.get("show_explanation", True):
+        if show_exp:
             item_review["explanation"] = q.get("explanation", "")
             item_review["explanation_figures"] = q.get("explanation_figures", [])
         review.append(item_review)
@@ -717,6 +718,7 @@ async def student_submit_exam(code: str, req: SubmitReq):
     return {
         "ok": True,
         "answers_locked": False,
+        "show_explanation": bool(exam.get("show_explanation", False)),
         "score": graded["score"],
         "max_score": graded["max_score"],
         "part1_score": graded["part1_score"],
@@ -747,7 +749,7 @@ async def student_check_review(code: str, student_id: str):
     my_sub = next((x for x in subs if (x.get("student_id") or "").upper() == sid), None)
     ans = (my_sub or {}).get("answers") or sess.get("draft_answers") or {}
     graded = grade_exam_answers(exam, ans)
-    return {"unlocked": True, **graded}
+    return {"unlocked": True, "show_explanation": bool(exam.get("show_explanation", False)), **graded}
 
 
 class GameAnswerReq(BaseModel):
@@ -878,16 +880,17 @@ async def game_answer_question(code: str, req: GameAnswerReq):
 
     await upsert_session(sess_payload)
 
+    show_exp = bool(exam.get("show_explanation", False))
     return {
         "ok": True,
         "is_correct": is_correct,
         "ratio": ratio,
         "gained": gained,
         "reward": reward_msg,
-        "correct_indices": item["correct_indices"],
-        "short_answer": item["short_answer"],
-        "explanation": item.get("explanation", ""),
-        "explanation_figures": item.get("explanation_figures", []),
+        "correct_indices": item["correct_indices"] if show_exp else [],
+        "short_answer": item["short_answer"] if show_exp else "",
+        "explanation": item.get("explanation", "") if show_exp else "",
+        "explanation_figures": item.get("explanation_figures", []) if show_exp else [],
         "game": g,
         "finished": finished,
         "final_grade": final_grade,

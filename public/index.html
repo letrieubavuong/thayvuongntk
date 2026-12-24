@@ -1388,6 +1388,7 @@
             </div>
           `;
         } else {
+          const showAns = Boolean(resData.show_explanation);
           bodyContent = currentExam.questions.map((q, dispIdx) => {
             const item = (resData.review || []).find(r => r.idx === q.idx) || (resData.review || [])[dispIdx];
             if (!item) return '';
@@ -1395,8 +1396,13 @@
             if (q.qtype === 'MCQ') {
               detail = q.options.map((opt, oIdx) => {
                 const origOpt = q.option_order ? q.option_order[oIdx] : oIdx;
-                const isCorrect = item.correct_indices.includes(origOpt);
                 const isUser = item.user_ans === origOpt;
+                if (!showAns) {
+                  const cls = isUser ? (item.is_correct ? 'correct' : 'wrong') : '';
+                  const mark = isUser ? (item.is_correct ? '✅' : '❌') : '';
+                  return `<div class="opt-row ${cls}"><b>${letters[oIdx] || oIdx+1}.</b> ${escapeHtml(opt)} ${mark}</div>`;
+                }
+                const isCorrect = item.correct_indices.includes(origOpt);
                 let cls = '';
                 if (isCorrect) cls = 'correct';
                 else if (isUser) cls = 'wrong';
@@ -1404,8 +1410,14 @@
               }).join('');
             } else if (q.qtype === 'TF') {
               detail = q.options.map((stmt, sIdx) => {
-                const expected = item.correct_indices.includes(sIdx);
                 const given = Array.isArray(item.user_ans) ? item.user_ans[sIdx] : null;
+                if (!showAns) {
+                  return `<div class="tf-row" style="background:#f8fafc">
+                    <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
+                    <div style="font-size:13px;white-space:nowrap;">Bạn chọn: <b>${given === null ? 'Bỏ trống' : (given ? 'Đúng' : 'Sai')}</b></div>
+                  </div>`;
+                }
+                const expected = item.correct_indices.includes(sIdx);
                 const ok = given === expected;
                 return `<div class="tf-row ${ok ? 'correct' : 'wrong'}" style="background:${ok ? 'var(--success-bg)' : 'var(--danger-bg)'}">
                   <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
@@ -1413,11 +1425,13 @@
                 </div>`;
               }).join('');
             } else {
-              detail = `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`;
+              detail = showAns
+                ? `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b> &nbsp;|&nbsp; Đáp án đúng: <b style="color:var(--success);">${escapeHtml(item.short_answer)}</b></div>`
+                : `<div style="font-size:14px;">Bạn trả lời: <b>${escapeHtml(String(item.user_ans || '(Bỏ trống)'))}</b></div>`;
             }
 
             let expHtml = '';
-            if (item.explanation) {
+            if (showAns && item.explanation) {
               let expBody = escapeHtml(item.explanation);
               (item.explanation_figures || []).forEach((efig, eIdx) => {
                 const mk = `[[EXP_FIG_${eIdx}]]`;
@@ -1426,10 +1440,13 @@
               });
               expHtml = `<div class="explain-box"><b>💡 Lời giải chi tiết:</b><br>${expBody}</div>`;
             }
+            const statusText = item.is_correct ? '✅ Đúng' : (item.earned > 0 ? '👍 Đúng một phần' : '❌ Sai');
+            const statusBg = item.is_correct ? '#dcfce7' : (item.earned > 0 ? '#fef3c7' : '#fee2e2');
+            const statusCol = item.is_correct ? '#15803d' : (item.earned > 0 ? '#b45309' : '#dc2626');
             return `<div class="card">
               <div class="q-header">
                 <span class="q-num">Câu ${dispIdx + 1}</span>
-                <span class="q-badge" style="background:${item.is_correct ? '#dcfce7' : '#f1f5f9'};color:${item.is_correct ? '#15803d' : '#475569'};">Điểm: ${item.earned} / ${item.max}</span>
+                <span class="q-badge" style="background:${statusBg};color:${statusCol};">${statusText} (${item.earned}/${item.max}đ)</span>
               </div>
               <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
               <div class="opt-list">${detail}</div>
