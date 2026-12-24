@@ -109,7 +109,7 @@ class SupabaseClient:
         self._post_with_column_fallback(
             "exams",
             exam,
-            ("shuffle_per_student", "lock_until_all_done", "is_closed", "announcement"),
+            ("shuffle_per_student", "lock_until_all_done", "is_closed", "announcement", "allowed_students"),
             timeout=30,
         )
 
@@ -228,6 +228,7 @@ class PublishReq(BaseModel):
     show_explanation: bool = True
     lock_until_all_done: bool = True
     shuffle_per_student: bool = False
+    allowed_students: List[Dict[str, str]] = []
     sets: List[List[Dict[str, Any]]]
 
 
@@ -298,6 +299,75 @@ async def pick_tex_file():
     }
 
 
+@local_app.post("/local/pick-roster-excel")
+async def pick_roster_excel():
+    import csv
+    import tkinter as tk
+    from tkinter import filedialog
+    from openpyxl import load_workbook
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    path = filedialog.askopenfilename(filetypes=[("Excel / CSV", "*.xlsx *.csv"), ("All files", "*.*")])
+    root.destroy()
+    if not path:
+        return {"ok": False}
+
+    p = Path(path)
+    rows: List[List[str]] = []
+    if p.suffix.lower() == ".csv":
+        with open(p, "r", encoding="utf-8-sig", errors="replace") as f:
+            for r in csv.reader(f):
+                rows.append([str(x or "").strip() for x in r])
+    else:
+        wb = load_workbook(str(p), read_only=True, data_only=True)
+        ws = wb.active
+        for r in ws.iter_rows(values_only=True):
+            rows.append([str(x or "").strip() for x in r])
+
+    students: List[Dict[str, str]] = []
+    for idx, cols in enumerate(rows):
+        non_empty = [c for c in cols if c]
+        if not non_empty:
+            continue
+        first_low = non_empty[0].lower()
+        if idx == 0 and any(k in first_low for k in ("họ", "tên", "mã", "stt", "name", "id")):
+            continue
+        if len(non_empty) == 1:
+            students.append({"id": f"HS{len(students)+1:02d}", "name": non_empty[0], "class": ""})
+        elif len(non_empty) == 2:
+            if len(non_empty[0]) <= 12 and any(ch.isdigit() for ch in non_empty[0]):
+                students.append({"id": non_empty[0].upper(), "name": non_empty[1], "class": ""})
+            else:
+                students.append({"id": f"HS{len(students)+1:02d}", "name": non_empty[0], "class": non_empty[1]})
+        else:
+            if non_empty[0].isdigit() and len(non_empty) >= 3:
+                if len(non_empty) >= 4:
+                    students.append({"id": non_empty[1].upper(), "name": non_empty[2], "class": non_empty[3]})
+                else:
+                    students.append({"id": f"HS{int(non_empty[0]):02d}", "name": non_empty[1], "class": non_empty[2]})
+            else:
+                students.append({"id": non_empty[0].upper(), "name": non_empty[1], "class": non_empty[2]})
+
+    return {"ok": True, "students": students}
+
+
+class UpdateRosterReq(BaseModel):
+    allowed_students: List[Dict[str, str]] = []
+
+
+@local_app.post("/local/update-roster/{code}")
+async def update_exam_roster(code: str, req: UpdateRosterReq):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    exam["allowed_students"] = req.allowed_students
+    c.save_exam(exam)
+    return {"ok": True, "count": len(req.allowed_students)}
+
+
 @local_app.post("/local/publish")
 async def publish_sets(req: PublishReq):
     c = _get_client()
@@ -323,6 +393,7 @@ async def publish_sets(req: PublishReq):
                 "show_explanation": bool(req.show_explanation),
                 "lock_until_all_done": bool(req.lock_until_all_done),
                 "shuffle_per_student": bool(req.shuffle_per_student),
+                "allowed_students": req.allowed_students,
                 "questions": clean_qs,
             })
             links.append({"code": code, "url": f"{web_url}/?code={code}"})

@@ -225,6 +225,20 @@
             </label>
           </div>
 
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+              <div>
+                <b style="font-size:13.5px;">📋 Danh sách lớp (chống đặt tên lung tung)</b>
+                <div id="rosterBadge" style="font-size:12px;color:var(--muted);">Để trống = HS tự gõ tên • Nhập danh sách = HS chỉ được chọn đúng tên mình</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="pickRosterExcel()">📥 Nạp Excel/CSV</button>
+                <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="document.getElementById('rosterInput').value='';updateRosterCount();">🧹 Xóa</button>
+              </div>
+            </div>
+            <textarea id="rosterInput" oninput="updateRosterCount()" style="min-height:90px;font-size:12.5px;" placeholder="Dán danh sách từ Excel hoặc nhập mỗi dòng 1 HS:&#10;Nguyễn Văn An&#10;Trần Thị Bình&#10;hoặc: HS01, Nguyễn Văn An, 12A1"></textarea>
+          </div>
+
           <div class="card" id="samplerCard" style="display:none;">
             <div style="font-size:14px;font-weight:700;margin-bottom:8px;">
               🎯 Rút trích cấu trúc 10 điểm <span id="bankCounts" style="font-weight:400;color:var(--muted);font-size:12px;"></span>
@@ -721,6 +735,47 @@
       }
     }
 
+    function parseRosterText() {
+      const raw = (document.getElementById('rosterInput').value || '').trim();
+      if (!raw) return [];
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const out = [];
+      lines.forEach((line, i) => {
+        const parts = line.split(/[\t,;]+/).map(x => x.trim()).filter(Boolean);
+        if (parts.length === 1) {
+          out.push({ id: `HS${String(i + 1).padStart(2, '0')}`, name: parts[0], class: '' });
+        } else if (parts.length === 2) {
+          if (parts[0].length <= 12 && /\d/.test(parts[0])) {
+            out.push({ id: parts[0].toUpperCase(), name: parts[1], class: '' });
+          } else {
+            out.push({ id: `HS${String(i + 1).padStart(2, '0')}`, name: parts[0], class: parts[1] });
+          }
+        } else {
+          out.push({ id: parts[0].toUpperCase(), name: parts[1], class: parts[2] });
+        }
+      });
+      return out;
+    }
+
+    function updateRosterCount() {
+      const list = parseRosterText();
+      const b = document.getElementById('rosterBadge');
+      if (list.length > 0) {
+        b.innerHTML = `<span style="color:#15803d;font-weight:700;">🔒 Đang khóa danh sách: ${list.length} học sinh</span> (HS phải chọn đúng tên trong danh sách)`;
+      } else {
+        b.textContent = 'Để trống = HS tự gõ tên • Nhập danh sách = HS chỉ được chọn đúng tên mình';
+      }
+    }
+
+    async function pickRosterExcel() {
+      const r = await fetch('/local/pick-roster-excel', { method: 'POST' });
+      const res = await r.json();
+      if (res.ok && res.students) {
+        document.getElementById('rosterInput').value = res.students.map(s => `${s.id}, ${s.name}${s.class ? ', ' + s.class : ''}`).join('\n');
+        updateRosterCount();
+      }
+    }
+
     async function publishExams() {
       if (!examSets.length || !examSets[0].length) {
         showStatus('createStatus', 'Vui lòng phân tích file .tex trước.', 'err');
@@ -737,6 +792,7 @@
           show_explanation: document.getElementById('showExplain').checked,
           lock_until_all_done: document.getElementById('lockUntilAllDone').checked,
           shuffle_per_student: document.getElementById('shufflePerStudent').checked,
+          allowed_students: parseRosterText(),
           sets: examSets
         })
       });

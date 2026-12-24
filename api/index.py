@@ -73,6 +73,7 @@ class CreateExamReq(BaseModel):
     show_explanation: bool = True
     lock_until_all_done: bool = True
     shuffle_per_student: bool = False
+    allowed_students: List[Dict[str, str]] = []
     questions: List[Dict[str, Any]]
 
 
@@ -193,6 +194,7 @@ async def admin_create_exam(
         "show_explanation": bool(req.show_explanation),
         "lock_until_all_done": bool(req.lock_until_all_done),
         "shuffle_per_student": bool(req.shuffle_per_student),
+        "allowed_students": req.allowed_students,
         "questions": req.questions,
     }
     try:
@@ -258,6 +260,15 @@ async def admin_monitor_exam(
         "total_questions": len(exam.get("questions", [])),
         "sessions": sessions,
     }
+
+
+@app.get("/api/exams/{code}/roster")
+async def student_get_roster(code: str):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã đề thi này.")
+    roster = exam.get("allowed_students") or []
+    return {"restricted": len(roster) > 0, "students": roster}
 
 
 @app.get("/api/exams/{code}")
@@ -326,7 +337,24 @@ async def student_join_exam(code: str, req: JoinReq):
         raise HTTPException(status_code=400, detail="Vui lòng nhập họ và tên.")
 
     sid = (req.student_id or "").strip().upper()
-    if not sid:
+    s_name = req.student_name.strip()
+    s_class = req.student_class.strip()
+
+    roster = exam.get("allowed_students") or []
+    if roster:
+        matched = next(
+            (x for x in roster if (x.get("id") or "").strip().upper() == sid),
+            None,
+        )
+        if not matched:
+            raise HTTPException(
+                status_code=403,
+                detail="Tên/Mã học sinh của bạn không có trong danh sách lớp được phép thi!",
+            )
+        sid = (matched.get("id") or sid).strip().upper()
+        s_name = (matched.get("name") or s_name).strip()
+        s_class = (matched.get("class") or s_class).strip()
+    elif not sid:
         sid = "HS-" + _gen_code(6)
 
     if exam.get("is_closed"):
@@ -346,8 +374,8 @@ async def student_join_exam(code: str, req: JoinReq):
         {
             "exam_code": exam["code"],
             "student_id": sid,
-            "student_name": req.student_name.strip(),
-            "student_class": req.student_class.strip(),
+            "student_name": s_name,
+            "student_class": s_class,
             "status": "doing",
             "answered_count": existing.get("answered_count", 0) if existing else 0,
             "total_questions": len(exam.get("questions", [])),

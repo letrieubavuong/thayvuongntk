@@ -394,22 +394,38 @@
 
       <div class="field" id="codeField">
         <label>🎫 Mã đề thi</label>
-        <input type="text" id="examCode" placeholder="Ví dụ: TOAN12" style="text-transform:uppercase;" />
+        <input type="text" id="examCode" placeholder="Ví dụ: TOAN12" style="text-transform:uppercase;" onchange="loadExamRoster(this.value)" />
       </div>
-      <div class="field">
-        <label>🆔 Mã học sinh (ID riêng)</label>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;background:#f8fafc;" />
-          <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 12px;">🔄 Đổi ID</button>
+
+      <!-- Roster mode (when teacher uploaded class list) -->
+      <div id="rosterBox" style="display:none;">
+        <div class="field">
+          <label>🔍 Tìm nhanh tên của bạn</label>
+          <input type="text" id="rosterSearch" placeholder="Gõ tên để lọc..." oninput="filterRoster()" />
+        </div>
+        <div class="field">
+          <label>👤 Chọn đúng tên trong danh sách lớp</label>
+          <select id="rosterSelect" style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;background:#fff;"></select>
         </div>
       </div>
-      <div class="field">
-        <label>👤 Họ và tên học sinh</label>
-        <input type="text" id="studentName" placeholder="Ví dụ: Nguyễn Văn An" />
-      </div>
-      <div class="field">
-        <label>🏫 Lớp</label>
-        <input type="text" id="studentClass" value="Thầy Vương đẹp trai" placeholder="Ví dụ: 12A1" />
+
+      <!-- Free input mode -->
+      <div id="freeStudentBox">
+        <div class="field">
+          <label>🆔 Mã học sinh (ID riêng)</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="studentId" style="text-transform:uppercase;font-weight:700;background:#f8fafc;" />
+            <button type="button" onclick="regenStudentId()" style="white-space:nowrap;font-size:12px;padding:8px 12px;">🔄 Đổi ID</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>👤 Họ và tên học sinh</label>
+          <input type="text" id="studentName" placeholder="Ví dụ: Nguyễn Văn An" />
+        </div>
+        <div class="field">
+          <label>🏫 Lớp</label>
+          <input type="text" id="studentClass" value="Thầy Vương đẹp trai" placeholder="Ví dụ: 12A1" />
+        </div>
       </div>
       <button class="btn-primary" onclick="startExam()">🚀 Bắt đầu làm bài</button>
       <div id="joinErr" class="err-msg"></div>
@@ -495,6 +511,47 @@
 
     initStudentId();
 
+    let rosterStudents = [];
+    let isRosterMode = false;
+
+    async function loadExamRoster(codeVal) {
+      const code = (codeVal || '').trim().toUpperCase();
+      if (!code) return;
+      try {
+        const r = await fetch(`/api/exams/${encodeURIComponent(code)}/roster`);
+        if (!r.ok) return;
+        const data = await r.json();
+        if (data.restricted && Array.isArray(data.students) && data.students.length > 0) {
+          isRosterMode = true;
+          rosterStudents = data.students;
+          document.getElementById('freeStudentBox').style.display = 'none';
+          document.getElementById('rosterBox').style.display = 'block';
+          renderRosterOptions('');
+        } else {
+          isRosterMode = false;
+          rosterStudents = [];
+          document.getElementById('freeStudentBox').style.display = 'block';
+          document.getElementById('rosterBox').style.display = 'none';
+        }
+      } catch (e) {}
+    }
+
+    function filterRoster() {
+      renderRosterOptions(document.getElementById('rosterSearch').value || '');
+    }
+
+    function renderRosterOptions(q) {
+      const low = q.trim().toLowerCase();
+      const sel = document.getElementById('rosterSelect');
+      const filtered = rosterStudents.filter(s =>
+        !low || (s.name || '').toLowerCase().includes(low) || (s.id || '').toLowerCase().includes(low)
+      );
+      sel.innerHTML = filtered.map(s => {
+        const clsStr = s.class ? ` (${s.class})` : '';
+        return `<option value="${escapeHtml(s.id)}">${escapeHtml(s.id)} — ${escapeHtml(s.name)}${escapeHtml(clsStr)}</option>`;
+      }).join('') || '<option value="">Không tìm thấy tên phù hợp</option>';
+    }
+
     const params = new URLSearchParams(location.search);
     if (params.get('code')) {
       const urlCode = params.get('code').trim().toUpperCase();
@@ -503,6 +560,7 @@
       const banner = document.getElementById('codeBanner');
       banner.style.display = 'block';
       banner.textContent = `📌 Đang vào mã đề: ${urlCode}`;
+      loadExamRoster(urlCode);
     }
 
     function escapeHtml(s) {
@@ -742,11 +800,26 @@
 
     async function startExam() {
       const code = document.getElementById('examCode').value.trim().toUpperCase();
-      const sid = document.getElementById('studentId').value.trim().toUpperCase();
-      const name = document.getElementById('studentName').value.trim();
-      const sclass = document.getElementById('studentClass').value.trim();
+      let sid = document.getElementById('studentId').value.trim().toUpperCase();
+      let name = document.getElementById('studentName').value.trim();
+      let sclass = document.getElementById('studentClass').value.trim();
       const errEl = document.getElementById('joinErr');
       errEl.textContent = '';
+
+      if (isRosterMode) {
+        const chosenId = document.getElementById('rosterSelect').value;
+        const found = rosterStudents.find(x => (x.id || '').toUpperCase() === (chosenId || '').toUpperCase());
+        if (!found) {
+          errEl.textContent = 'Vui lòng chọn đúng tên của bạn trong danh sách lớp.';
+          return;
+        }
+        sid = found.id.toUpperCase();
+        name = found.name;
+        sclass = found.class || 'Thầy Vương đẹp trai';
+        document.getElementById('studentId').value = sid;
+        document.getElementById('studentName').value = name;
+        document.getElementById('studentClass').value = sclass;
+      }
 
       if (!code || !name) {
         errEl.textContent = 'Vui lòng nhập đầy đủ Mã đề thi và Họ tên.';

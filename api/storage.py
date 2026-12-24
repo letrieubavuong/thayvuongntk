@@ -68,8 +68,8 @@ async def save_exam(exam: Dict[str, Any]) -> Dict[str, Any]:
                 headers=headers,
                 json=exam,
             )
-            if r.status_code == 400 and any(k in exam for k in ("is_closed", "lock_until_all_done", "announcement", "shuffle_per_student")):
-                trimmed = {k: v for k, v in exam.items() if k not in ("is_closed", "lock_until_all_done", "announcement", "shuffle_per_student")}
+            if r.status_code == 400 and any(k in exam for k in ("is_closed", "lock_until_all_done", "announcement", "shuffle_per_student", "allowed_students")):
+                trimmed = {k: v for k, v in exam.items() if k not in ("is_closed", "lock_until_all_done", "announcement", "shuffle_per_student", "allowed_students")}
                 r = await client.post(
                     f"{SUPABASE_URL}/rest/v1/exams",
                     headers=headers,
