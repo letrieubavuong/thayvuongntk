@@ -439,11 +439,26 @@
         </div>
       </div>
 
-      <div class="card" style="padding:12px 16px;margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:700;">📢 Thông báo tới HS:</span>
-        <input type="text" id="monAnnounceInput" placeholder="VD: Câu 5 sửa lại đơn vị là m/s..." style="flex:1;min-width:240px;padding:8px 12px;border:1.5px solid var(--border);border-radius:9px;font-size:13px;" />
-        <button class="btn btn-primary" onclick="sendAnnouncement(false)">📨 Gửi thông báo</button>
-        <button class="btn" onclick="sendAnnouncement(true)">🧹 Xóa</button>
+      <div class="card" style="padding:12px 16px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:700;">📢 Thông báo chung:</span>
+          <input type="text" id="monAnnounceInput" placeholder="VD: Câu 5 sửa lại đơn vị là m/s..." style="flex:1;min-width:220px;padding:8px 12px;border:1.5px solid var(--border);border-radius:9px;font-size:13px;" />
+          <button class="btn btn-primary" onclick="sendAnnouncement(false)">📨 Gửi thông báo</button>
+          <button class="btn" onclick="sendAnnouncement(true)">🧹 Xóa</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
+          <span style="font-size:13px;font-weight:700;color:#dc2626;">🚨 Cảnh báo (Dialog):</span>
+          <select id="warnTeacherSelect" style="padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="Thầy Vương NTK">👨‍🏫 Thầy Vương NTK</option>
+            <option value="Giáo viên coi thi">👨‍🏫 Giáo viên coi thi</option>
+            <option value="Giám thị phòng thi">🛡️ Giám thị phòng thi</option>
+          </select>
+          <select id="warnStudentSelect" style="padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;min-width:180px;">
+            <option value="ALL">👥 Tất cả học sinh</option>
+          </select>
+          <input type="text" id="warnMsgInput" placeholder="VD: Em tập trung làm bài, không rời màn hình!" value="Yêu cầu em tập trung làm bài, không thoát cửa sổ hoặc nhìn tài liệu!" style="flex:1;min-width:220px;padding:7px 10px;border:1.5px solid #fecaca;border-radius:8px;font-size:13px;" />
+          <button class="btn btn-danger" onclick="sendTargetedWarning()">🚨 Gửi Dialog Cảnh báo</button>
+        </div>
       </div>
 
       <div id="monStatsGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px;">
@@ -1091,7 +1106,7 @@
       const data = await r.json();
       const sessions = data.sessions || [];
       const ranked = [...sessions]
-        .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0 } }))
+        .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0, fifty_fifty: 0 } }))
         .sort((a, b) => (b._g.points || 0) - (a._g.points || 0));
 
       const medals = ['🥇 HẠNG 1', '🥈 HẠNG 2', '🥉 HẠNG 3'];
@@ -1102,7 +1117,7 @@
           <div style="font-size:12px;font-weight:700;color:#fde68a;">${medals[idx]}</div>
           <div style="font-size:15px;font-weight:800;margin:4px 0;">🧑‍🎓 ${escapeHtml(p.student_name)}</div>
           <div style="font-size:20px;font-weight:900;color:#a5f3fc;">🏆 ${p._g.points} điểm</div>
-          <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks}</div>
+          <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks} • 💡${p._g.fifty_fifty || 0}</div>
         </div>`;
       }).join('');
       document.getElementById('gmDashMeta').textContent = `Phòng ${code} • ${sessions.length} người chơi • Cập nhật mỗi 3s`;
@@ -1117,7 +1132,7 @@
           <td>🧑‍🎓 <b>${escapeHtml(p.student_name)}</b></td>
           <td><b style="color:var(--primary);font-size:14px;">🏆 ${g.points}đ</b></td>
           <td>🔥 ${g.streak}</td>
-          <td>🛡️ ${g.shield} &nbsp;|&nbsp; 🧲 ${g.absorb_shield} &nbsp;|&nbsp; ⚔️ ${g.attacks}</td>
+          <td>🛡️ ${g.shield} &nbsp;|&nbsp; 🧲 ${g.absorb_shield} &nbsp;|&nbsp; ⚔️ ${g.attacks} &nbsp;|&nbsp; 💡 ${g.fifty_fifty || 0}</td>
           <td>${renderProgressBar(p.answered_count, p.total_questions)}</td>
           <td>${renderWrongDropdown(p.wrong_details, p.student_id)}</td>
           <td><b>${sc}</b></td>
@@ -1363,6 +1378,28 @@
       alert('Đã copy link thi: ' + currentBankStudentUrl);
     }
 
+    async function sendTargetedWarning(overrideSid = null, overrideName = null) {
+      const code = document.getElementById('monExamSelect').value;
+      if (!code) return;
+      const teacher = document.getElementById('warnTeacherSelect').value;
+      const sid = overrideSid || document.getElementById('warnStudentSelect').value;
+      const msg = overrideSid
+        ? prompt(`Nhập cảnh báo từ ${teacher} gửi tới ${overrideName || overrideSid}:`, document.getElementById('warnMsgInput').value)
+        : document.getElementById('warnMsgInput').value.trim();
+      if (!msg) return;
+      const r = await fetch(`/local/warn-student/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: sid, teacher_name: teacher, message: msg })
+      });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`🚨 Đã gửi Dialog cảnh báo tới ${res.sent_count} học sinh!`);
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi gửi cảnh báo.'));
+      }
+    }
+
     async function sendAnnouncement(clearMsg = false) {
       const code = document.getElementById('monExamSelect').value;
       if (!code) return;
@@ -1484,13 +1521,23 @@
         return (b.answered_count || 0) - (a.answered_count || 0);
       });
 
+      // Keep target student dropdown updated without resetting selection
+      const selWarn = document.getElementById('warnStudentSelect');
+      if (selWarn) {
+        const prev = selWarn.value || 'ALL';
+        selWarn.innerHTML = `<option value="ALL">👥 Tất cả học sinh</option>` +
+          sorted.map(s => `<option value="${escapeHtml(s.student_id)}">🧑‍🎓 ${escapeHtml(s.student_name)} (${escapeHtml(s.student_id)})</option>`).join('');
+        selWarn.value = prev;
+        if (!selWarn.value) selWarn.value = 'ALL';
+      }
+
       // Game Control Panel
       const gameCard = document.getElementById('gameDashboardCard');
       const hasGame = data.mode === 'game' || sessions.some(s => s.draft_answers && s.draft_answers._game);
       if (hasGame) {
         gameCard.style.display = 'block';
         const ranked = [...sessions]
-          .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0 } }))
+          .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0, fifty_fifty: 0 } }))
           .sort((a, b) => (b._g.points || 0) - (a._g.points || 0));
         const medals = ['🥇 HẠNG 1', '🥈 HẠNG 2', '🥉 HẠNG 3'];
         document.getElementById('gamePodium').innerHTML = [0, 1, 2].map(idx => {
@@ -1500,7 +1547,7 @@
             <div style="font-size:12px;font-weight:700;color:#fde68a;">${medals[idx]}</div>
             <div style="font-size:15px;font-weight:800;margin:4px 0;">🧑‍🎓 ${escapeHtml(p.student_name)}</div>
             <div style="font-size:20px;font-weight:900;color:#a5f3fc;">🏆 ${p._g.points} điểm</div>
-            <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks}</div>
+            <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks} • 💡${p._g.fifty_fifty || 0}</div>
           </div>`;
         }).join('');
         document.getElementById('gameDashMeta').textContent = `Người chơi: ${sessions.length} • Đang cập nhật mỗi 3s`;
@@ -1555,7 +1602,8 @@
             <span style="font-weight:800;color:${v > 0 ? '#dc2626' : '#15803d'};">Vi phạm: ${v} lần</span>
           </div>
           <div>${renderWrongDropdown(s.wrong_details, s.student_id)}</div>
-          <div style="display:flex;justify-content:flex-end;margin-top:auto;">
+          <div style="display:flex;justify-content:space-between;gap:6px;margin-top:auto;">
+            <button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="sendTargetedWarning('${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🚨 Cảnh báo</button>
             <button class="btn" style="padding:4px 10px;font-size:12px;" onclick="resetStudent('${escapeHtml(code)}','${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🔄 Cho thi lại</button>
           </div>
         </div>`;

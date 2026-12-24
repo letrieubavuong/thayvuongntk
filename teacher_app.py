@@ -578,6 +578,44 @@ async def announce_exam(code: str, req: AnnounceReq):
     return {"ok": True, "announcement": exam["announcement"]}
 
 
+class WarnStudentReq(BaseModel):
+    student_id: str = "ALL"
+    teacher_name: str = "Thầy Vương NTK"
+    message: str
+
+
+@local_app.post("/local/warn-student/{code}")
+async def warn_student(code: str, req: WarnStudentReq):
+    import uuid
+
+    c = _get_client()
+    sessions = c.list_sessions(code)
+    target_sid = req.student_id.strip().upper()
+    alert_obj = {
+        "id": uuid.uuid4().hex[:8],
+        "teacher": req.teacher_name.strip() or "Thầy Vương NTK",
+        "message": req.message.strip(),
+    }
+    sent = 0
+    for s in sessions:
+        sid = (s.get("student_id") or "").upper()
+        if target_sid == "ALL" or sid == target_sid:
+            draft = dict(s.get("draft_answers") or {})
+            draft["_teacher_alert"] = alert_obj
+            c.upsert_session({
+                "exam_code": code.strip().upper(),
+                "student_id": sid,
+                "student_name": s.get("student_name", ""),
+                "student_class": s.get("student_class", ""),
+                "status": s.get("status", "doing"),
+                "answered_count": s.get("answered_count", 0),
+                "total_questions": s.get("total_questions", 0),
+                "draft_answers": draft,
+            })
+            sent += 1
+    return {"ok": True, "sent_count": sent}
+
+
 @local_app.post("/local/reopen-exam/{code}")
 async def reopen_exam(code: str):
     c = _get_client()

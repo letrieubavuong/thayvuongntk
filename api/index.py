@@ -448,8 +448,14 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
         "idle_seconds": max(0, int(req.idle_seconds)),
         "last_warning": (req.last_warning or existing.get("last_warning", ""))[:200],
     }
+    existing_draft = dict(existing.get("draft_answers") or {})
     if req.draft_answers is not None:
-        payload["draft_answers"] = req.draft_answers
+        merged_draft = dict(req.draft_answers)
+        if "_game" in existing_draft:
+            merged_draft["_game"] = existing_draft["_game"]
+        if "_teacher_alert" in existing_draft:
+            merged_draft["_teacher_alert"] = existing_draft["_teacher_alert"]
+        payload["draft_answers"] = merged_draft
     await upsert_session(payload)
     remaining_sec = None
     if exam and existing.get("started_at"):
@@ -465,6 +471,7 @@ async def student_heartbeat(code: str, req: HeartbeatReq):
         "exam_ended": exam_ended,
         "remaining_seconds": remaining_sec,
         "announcement": (exam or {}).get("announcement") or "",
+        "teacher_alert": existing_draft.get("_teacher_alert"),
     }
 
 
@@ -754,6 +761,16 @@ class GameAttackReq(BaseModel):
     target_id: str
 
 
+class GameClaimRewardReq(BaseModel):
+    student_id: str
+    reward_type: str  # "shield" | "absorb_shield" | "attack" | "fifty_fifty"
+
+
+class GameFiftyFiftyReq(BaseModel):
+    student_id: str
+    q_idx: int
+
+
 def _default_game_state() -> Dict[str, Any]:
     return {
         "points": 0,
@@ -761,6 +778,8 @@ def _default_game_state() -> Dict[str, Any]:
         "shield": 0,
         "absorb_shield": 0,
         "attacks": 0,
+        "fifty_fifty": 0,
+        "pending_reward": False,
         "answered": {},
         "events": [],
     }
@@ -804,6 +823,7 @@ async def game_answer_question(code: str, req: GameAnswerReq):
 
     gained = 0
     reward_msg = ""
+    pending_reward = False
     if ratio > 0:
         g["streak"] = int(g["streak"]) + 1
         base = int(round(200 * ratio))
@@ -811,19 +831,14 @@ async def game_answer_question(code: str, req: GameAnswerReq):
         gained = base + bonus
         g["points"] = int(g["points"]) + gained
 
-        # Streak rewards: 2 -> Shield, 3 -> Attack, 5 -> Absorb Shield
-        st = g["streak"]
-        if st % 5 == 0:
-            g["absorb_shield"] = int(g["absorb_shield"]) + 1
-            reward_msg = "🧲 Chuỗi 5 câu đúng! Nhận Khiên hấp thụ (cướp lại 200đ khi bị tấn công)"
-        elif st % 3 == 0:
-            g["attacks"] = int(g["attacks"]) + 1
-            reward_msg = "⚔️ Chuỗi 3 câu đúng! Nhận 1 lượt Tấn công cướp 200đ"
-        elif st % 2 == 0:
-            g["shield"] = int(g["shield"]) + 1
-            reward_msg = "🛡️ Chuỗi câu đúng! Nhận Khiên bảo vệ"
+        # Streak >= 2: open Reward Choice Dialog for the student!
+        if g["streak"] >= 2:
+            g["pending_reward"] = True
+            pending_reward = True
+            reward_msg = f"🎁 Chuỗi {g['streak']} câu đúng! Hãy chọn 1 phần thưởng."
     else:
         g["streak"] = 0
+        g["pending_reward"] = False
 
     g["answered"][q_key] = True
     draft[q_key] = req.answer
@@ -953,6 +968,91 @@ async def game_attack_player(code: str, req: GameAttackReq):
     return {"ok": True, "message": outcome, "game": g_atk}
 
 
+@app.post("/api/game/{code}/claim-reward")
+async def game_claim_reward(code: str, req: GameClaimRewardReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã trò chơi.")
+    sid = req.student_id.strip().upper()
+    sess = await get_session(exam["code"], sid)
+    if not sess:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiên chơi.")
+
+    draft = dict(sess.get("draft_answers") or {})
+    g = _get_game_state(sess)
+    if not g.get("pending_reward"):
+        raise HTTPException(status_code=400, detail="Bạn chưa có phần thưởng nào đang chờ chọn.")
+
+    rtype = req.reward_type.strip()
+    labels = {
+        "shield": ("shield", "🛡️ Đã nhận Khiên bảo vệ!"),
+        "absorb_shield": ("absorb_shield", "🧲 Đã nhận Khiên hấp thụ!"),
+        "attack": ("attacks", "⚔️ Đã nhận 1 lượt Tấn công!"),
+        "fifty_fifty": ("fifty_fifty", "💡 Đã nhận trợ giúp 50:50!"),
+    }
+    if rtype not in labels:
+        raise HTTPException(status_code=400, detail="Loại phần thưởng không hợp lệ.")
+    field, msg = labels[rtype]
+    g[field] = int(g.get(field, 0)) + 1
+    g["pending_reward"] = False
+    g["events"] = ([msg] + list(g["events"]))[:6]
+    draft["_game"] = g
+
+    await upsert_session({
+        "exam_code": exam["code"],
+        "student_id": sid,
+        "student_name": sess.get("student_name", ""),
+        "student_class": sess.get("student_class", ""),
+        "status": sess.get("status", "doing"),
+        "answered_count": sess.get("answered_count", 0),
+        "total_questions": sess.get("total_questions", 0),
+        "draft_answers": draft,
+    })
+    return {"ok": True, "message": msg, "game": g}
+
+
+@app.post("/api/game/{code}/use-fifty-fifty")
+async def game_use_fifty_fifty(code: str, req: GameFiftyFiftyReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã trò chơi.")
+    sid = req.student_id.strip().upper()
+    sess = await get_session(exam["code"], sid)
+    if not sess:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiên chơi.")
+
+    questions = exam.get("questions", [])
+    if req.q_idx < 0 or req.q_idx >= len(questions):
+        raise HTTPException(status_code=400, detail="Câu hỏi không hợp lệ.")
+    q = questions[req.q_idx]
+    if q.get("qtype") != "MCQ":
+        raise HTTPException(status_code=400, detail="50:50 chỉ dùng cho câu trắc nghiệm 4 lựa chọn.")
+
+    draft = dict(sess.get("draft_answers") or {})
+    g = _get_game_state(sess)
+    if int(g.get("fifty_fifty", 0)) <= 0:
+        raise HTTPException(status_code=400, detail="Bạn không có lượt 50:50 nào.")
+
+    correct_set = set(q.get("correct_indices", []))
+    wrong_indices = [i for i in range(len(q.get("options", []))) if i not in correct_set]
+    random.shuffle(wrong_indices)
+    eliminated = wrong_indices[:2]
+
+    g["fifty_fifty"] = int(g["fifty_fifty"]) - 1
+    draft["_game"] = g
+    await upsert_session({
+        "exam_code": exam["code"],
+        "student_id": sid,
+        "student_name": sess.get("student_name", ""),
+        "student_class": sess.get("student_class", ""),
+        "status": sess.get("status", "doing"),
+        "answered_count": sess.get("answered_count", 0),
+        "total_questions": sess.get("total_questions", 0),
+        "draft_answers": draft,
+    })
+    return {"ok": True, "eliminated_indices": eliminated, "game": g}
+
+
 @app.get("/api/game/{code}/state")
 async def game_get_state(code: str, student_id: str = ""):
     exam = await get_exam(code)
@@ -961,11 +1061,13 @@ async def game_get_state(code: str, student_id: str = ""):
     sessions = await list_sessions(exam["code"])
     sid = student_id.strip().upper()
     my_game = _default_game_state()
+    my_alert = None
     players = []
     for s in sessions:
         g = _get_game_state(s)
         if (s.get("student_id") or "").upper() == sid:
             my_game = g
+            my_alert = (s.get("draft_answers") or {}).get("_teacher_alert")
         players.append({
             "student_id": s.get("student_id", ""),
             "student_name": s.get("student_name", ""),
@@ -976,7 +1078,14 @@ async def game_get_state(code: str, student_id: str = ""):
             "status": s.get("status", "doing"),
         })
     players.sort(key=lambda x: x["points"], reverse=True)
-    return {"ok": True, "game": my_game, "players": players, "exam_ended": bool(exam.get("is_closed"))}
+    return {
+        "ok": True,
+        "game": my_game,
+        "players": players,
+        "exam_ended": bool(exam.get("is_closed")),
+        "teacher_alert": my_alert,
+        "announcement": exam.get("announcement") or "",
+    }
 
 
 class _VercelPathMiddleware:

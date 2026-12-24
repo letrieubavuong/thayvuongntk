@@ -463,8 +463,10 @@
           <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🔥 Chuỗi: <span id="gStreak">0</span></span>
           <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🛡️ Khiên: <span id="gShield">0</span></span>
           <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🧲 Hấp thụ: <span id="gAbsorb">0</span></span>
+          <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">💡 50:50: <span id="gFifty">0</span></span>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btnFiftyFifty" onclick="useFiftyFifty()" style="display:none;background:#f59e0b;color:#fff;border:none;padding:9px 14px;border-radius:10px;font-weight:800;box-shadow:0 4px 12px rgba(245,158,11,0.4);">💡 50:50 (<span id="gFiftyBtn">0</span>)</button>
           <button id="btnUseAttack" onclick="openAttackModal()" style="display:none;background:#ef4444;color:#fff;border:none;padding:9px 16px;border-radius:10px;font-weight:800;box-shadow:0 4px 12px rgba(239,68,68,0.4);">⚔️ Tấn công (<span id="gAttacks">0</span>)</button>
           <span style="font-size:13px;font-weight:700;">Câu <span id="gQPos">1</span>/<span id="gQTotal">0</span></span>
         </div>
@@ -508,6 +510,43 @@
       <h3 style="margin:0 0 8px;color:var(--danger);font-size:19px;">CẢNH BÁO VI PHẠM QUY CHẾ</h3>
       <p id="cheatMsg" style="margin:0 0 16px;font-size:14px;line-height:1.55;color:var(--text);"></p>
       <button class="btn-primary" onclick="document.getElementById('cheatModal').style.display='none'">Tôi đã hiểu & Quay lại làm bài</button>
+    </div>
+  </div>
+
+  <!-- Teacher Targeted Warning Dialog -->
+  <div id="teacherAlertModal" style="position:fixed;inset:0;background:rgba(15,23,42,0.82);z-index:10000;display:none;align-items:center;justify-content:center;padding:16px;">
+    <div class="cheat-card" style="border-top:5px solid #f59e0b;">
+      <div style="font-size:42px;margin-bottom:8px;">📢</div>
+      <h3 id="teacherAlertAuthor" style="margin:0 0 8px;color:#b45309;font-size:19px;">CẢNH BÁO TỪ GIÁO VIÊN</h3>
+      <p id="teacherAlertMsg" style="margin:0 0 18px;font-size:15px;line-height:1.55;color:var(--text);font-weight:600;"></p>
+      <button class="btn-primary" onclick="document.getElementById('teacherAlertModal').style.display='none'">Tôi đã hiểu & Tiếp tục</button>
+    </div>
+  </div>
+
+  <!-- Game Streak Reward Choice Dialog -->
+  <div id="rewardModal" style="position:fixed;inset:0;background:rgba(15,23,42,0.82);z-index:9998;display:none;align-items:center;justify-content:center;padding:16px;">
+    <div class="cheat-card" style="max-width:480px;border-top:5px solid #6366f1;">
+      <div style="font-size:42px;margin-bottom:6px;">🎁</div>
+      <h3 style="margin:0 0 6px;color:#4338ca;font-size:20px;">CHỌN PHẦN THƯỞNG CHUỖI ĐÚNG!</h3>
+      <p style="margin:0 0 14px;font-size:13px;color:var(--muted);">Bạn đã trả lời đúng liên tiếp từ 2 câu trở lên. Hãy chọn 1 vật phẩm hỗ trợ:</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;">
+        <button type="button" onclick="claimReward('shield')" style="padding:12px;border-radius:12px;border:1.5px solid #cbd5e1;background:#eff6ff;cursor:pointer;">
+          <div style="font-size:20px;">🛡️ <b>Khiên</b></div>
+          <div style="font-size:12px;color:#475569;margin-top:4px;">Chống 1 lần bị tấn công.</div>
+        </button>
+        <button type="button" onclick="claimReward('absorb_shield')" style="padding:12px;border-radius:12px;border:1.5px solid #cbd5e1;background:#f5f3ff;cursor:pointer;">
+          <div style="font-size:20px;">🧲 <b>Khiên hấp thụ</b></div>
+          <div style="font-size:12px;color:#475569;margin-top:4px;">Cướp 200 điểm từ kẻ tấn công.</div>
+        </button>
+        <button type="button" onclick="claimReward('attack')" style="padding:12px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fef2f2;cursor:pointer;">
+          <div style="font-size:20px;">⚔️ <b>Tấn công</b></div>
+          <div style="font-size:12px;color:#475569;margin-top:4px;">Chọn bạn để cướp điểm.</div>
+        </button>
+        <button type="button" onclick="claimReward('fifty_fifty')" style="padding:12px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fffbeb;cursor:pointer;">
+          <div style="font-size:20px;">💡 <b>50:50</b></div>
+          <div style="font-size:12px;color:#475569;margin-top:4px;">Loại bỏ 2 đáp án sai (MCQ).</div>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -763,6 +802,9 @@
             lastSeenAnnouncement = '';
           }
         }
+        if (hdata.teacher_alert && hdata.teacher_alert.id) {
+          showTeacherAlert(hdata.teacher_alert);
+        }
       } catch (e) {}
     }
 
@@ -902,6 +944,9 @@
 
       if (currentExam.mode === 'game') {
         document.getElementById('gameView').style.display = 'block';
+        setupAntiCheat(name, currentStudentId);
+        if (heartbeatInterval) clearInterval(heartbeatInterval);
+        heartbeatInterval = setInterval(sendHeartbeat, 6000);
         startGameMode();
         return;
       }
@@ -930,8 +975,18 @@
     let gameIdx = 0;
     let gameDraftAns = null;
     let gameStatePoll = null;
-    let gameState = { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0, answered: {}, events: [] };
+    let gameState = { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0, fifty_fifty: 0, pending_reward: false, answered: {}, events: [] };
     let gamePlayers = [];
+    let lastTeacherAlertId = '';
+
+    function showTeacherAlert(alertObj) {
+      if (!alertObj || !alertObj.id || alertObj.id === lastTeacherAlertId) return;
+      lastTeacherAlertId = alertObj.id;
+      const teacher = alertObj.teacher ? String(alertObj.teacher) : 'Giáo viên';
+      document.getElementById('teacherAlertAuthor').textContent = `CẢNH BÁO TỪ ${teacher.toUpperCase()}`;
+      document.getElementById('teacherAlertMsg').textContent = alertObj.message || '';
+      document.getElementById('teacherAlertModal').style.display = 'flex';
+    }
 
     function startGameMode() {
       const qs = currentExam.questions || [];
@@ -951,6 +1006,12 @@
           gameState = d.game || gameState;
           gamePlayers = d.players || [];
           updateGameHud();
+          if (d.teacher_alert && d.teacher_alert.id) {
+            showTeacherAlert(d.teacher_alert);
+          }
+          if (gameState.pending_reward) {
+            openRewardModal();
+          }
           // Skip already-answered questions if resuming
           const qs = currentExam.questions || [];
           while (gameIdx < qs.length && gameState.answered && gameState.answered[String(qs[gameIdx].idx)]) {
@@ -968,6 +1029,12 @@
       document.getElementById('gStreak').textContent = gameState.streak || 0;
       document.getElementById('gShield').textContent = gameState.shield || 0;
       document.getElementById('gAbsorb').textContent = gameState.absorb_shield || 0;
+      const fifty = gameState.fifty_fifty || 0;
+      document.getElementById('gFifty').textContent = fifty;
+      document.getElementById('gFiftyBtn').textContent = fifty;
+      const curQ = (currentExam && currentExam.questions) ? currentExam.questions[gameIdx] : null;
+      const canFifty = fifty > 0 && curQ && curQ.qtype === 'MCQ' && document.getElementById('gameFeedbackCard').style.display === 'none';
+      document.getElementById('btnFiftyFifty').style.display = canFifty ? 'inline-block' : 'none';
       const atk = gameState.attacks || 0;
       document.getElementById('gAttacks').textContent = atk;
       document.getElementById('btnUseAttack').style.display = atk > 0 ? 'inline-block' : 'none';
@@ -1024,6 +1091,7 @@
         <button class="btn-primary" style="margin-top:16px;" onclick="submitGameAnswer()">⚡ Trả lời & Kiểm tra</button>
       `;
       renderMath(card);
+      updateGameHud();
     }
 
     function pickGameMcq(dispOptIdx) {
@@ -1068,6 +1136,58 @@
         <button class="btn-submit" style="margin-top:12px;" onclick="${nextFn}">${btnText}</button>
       `;
       renderMath(fb);
+      updateGameHud();
+      if (gameState.pending_reward) {
+        openRewardModal();
+      }
+    }
+
+    function openRewardModal() {
+      document.getElementById('rewardModal').style.display = 'flex';
+    }
+
+    async function claimReward(rewardType) {
+      const r = await fetch(`/api/game/${encodeURIComponent(currentExam.code)}/claim-reward`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: currentStudentId, reward_type: rewardType })
+      });
+      const res = await r.json();
+      document.getElementById('rewardModal').style.display = 'none';
+      if (!r.ok || !res.ok) { alert(res.detail || 'Không thể nhận thưởng.'); return; }
+      gameState = res.game || gameState;
+      updateGameHud();
+      if (rewardType === 'attack' && (gameState.attacks || 0) > 0) {
+        openAttackModal();
+      }
+    }
+
+    async function useFiftyFifty() {
+      const q = currentExam.questions[gameIdx];
+      if (!q || q.qtype !== 'MCQ') return;
+      const r = await fetch(`/api/game/${encodeURIComponent(currentExam.code)}/use-fifty-fifty`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: currentStudentId, q_idx: q.idx })
+      });
+      const res = await r.json();
+      if (!r.ok || !res.ok) { alert(res.detail || 'Không thể dùng 50:50.'); return; }
+      gameState = res.game || gameState;
+      updateGameHud();
+      const elim = new Set(res.eliminated_indices || []);
+      (q.options || []).forEach((_, dispIdx) => {
+        const origIdx = q.option_order ? q.option_order[dispIdx] : dispIdx;
+        if (elim.has(origIdx)) {
+          const el = document.getElementById(`gopt-${dispIdx}`);
+          if (el) {
+            el.style.opacity = '0.35';
+            el.style.textDecoration = 'line-through';
+            el.style.pointerEvents = 'none';
+            el.classList.remove('selected');
+            if (gameDraftAns === origIdx) gameDraftAns = null;
+          }
+        }
+      });
     }
 
     function nextGameQuestion() {
@@ -1102,6 +1222,8 @@
     }
 
     function finishGameScreen() {
+      isExamActive = false;
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
       clearInterval(gameStatePoll);
       document.getElementById('gameView').style.display = 'none';
       const rv = document.getElementById('resultView');
