@@ -496,6 +496,41 @@ async def monitor_exam(code: str):
     c = _get_client()
     exam = c.get_exam(code) or {}
     sessions = c.list_sessions(code)
+    subs = c.list_submissions(code)
+    sub_ans_by_sid = {(x.get("student_id") or "").upper(): (x.get("answers") or {}) for x in subs}
+    questions = exam.get("questions", [])
+    letters = ["A", "B", "C", "D", "E", "F"]
+
+    for s in sessions:
+        sid = (s.get("student_id") or "").upper()
+        draft = s.get("draft_answers") or {}
+        ans = sub_ans_by_sid.get(sid) or {k: v for k, v in draft.items() if k != "_game"}
+        wrong_list = []
+        if questions and ans:
+            # For doing students, only check questions they have already answered
+            is_sub = s.get("status") == "submitted"
+            graded = grade_exam_answers(exam, ans)
+            for item in graded["review"]:
+                qi = item["idx"]
+                if not is_sub and str(qi) not in ans:
+                    continue
+                if not item["is_correct"]:
+                    q = questions[qi]
+                    qt = q.get("qtype", "MCQ")
+                    ua = item.get("user_ans")
+                    if qt == "MCQ":
+                        u_str = letters[int(ua)] if ua is not None and int(ua) < len(letters) else "(Trống)"
+                        c_idx = (item.get("correct_indices") or [0])[0]
+                        c_str = letters[c_idx] if c_idx < len(letters) else str(c_idx + 1)
+                    elif qt == "TF":
+                        u_str = "Đ/S chưa đủ"
+                        c_str = " ".join(f"{chr(97+i)}:{'Đ' if i in item.get('correct_indices', []) else 'S'}" for i in range(len(q.get("options", []))))
+                    else:
+                        u_str = str(ua or "(Trống)")
+                        c_str = str(item.get("short_answer", ""))
+                    wrong_list.append({"q_num": qi + 1, "user_ans": u_str, "correct_ans": c_str})
+        s["wrong_details"] = wrong_list
+
     return {
         "sessions": sessions,
         "mode": exam.get("mode", "exam"),

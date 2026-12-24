@@ -327,6 +327,7 @@
               <th>Lớp</th>
               <th>Trạng thái</th>
               <th>Tiến độ</th>
+              <th>Câu sai</th>
               <th>Điểm / 10</th>
             </tr>
           </thead>
@@ -386,6 +387,7 @@
               <th>🔥 Chuỗi</th>
               <th>🛡️ Khiên / 🧲 Hấp thụ / ⚔️ Tấn công</th>
               <th>Tiến độ</th>
+              <th>Câu sai</th>
               <th>Điểm quy đổi / 10</th>
             </tr>
           </thead>
@@ -479,24 +481,9 @@
         <div id="hwDashMeta" style="font-size:13.5px;font-weight:700;"></div>
       </div>
 
-      <div class="card">
+      <div class="card" style="background:transparent;border:none;box-shadow:none;padding:0;">
         <div id="monSummary" style="margin-bottom:12px;font-size:13.5px;font-weight:700;color:#312e81;">Chọn mã đề và bấm Bắt đầu theo dõi.</div>
-        <table>
-          <thead>
-            <tr>
-              <th>Mã HS</th>
-              <th>Họ và tên</th>
-              <th>Lớp</th>
-              <th>Tiến độ</th>
-              <th>Trạng thái</th>
-              <th>Số lần vi phạm</th>
-              <th>Chi tiết giám sát</th>
-              <th>Điểm / 10</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="monTableBody"></tbody>
-        </table>
+        <div id="monCardGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;"></div>
       </div>
     </div>
 
@@ -968,6 +955,21 @@
       }
     }
 
+    function renderWrongDropdown(wrongList) {
+      const list = wrongList || [];
+      if (list.length === 0) {
+        return '<span style="color:#16a34a;font-weight:700;font-size:12px;">✅ Chưa sai câu nào</span>';
+      }
+      const nums = list.map(w => w.q_num).join(', ');
+      const opts = list.map(w =>
+        `<option>Câu ${w.q_num}: HS chọn ${escapeHtml(w.user_ans)} • Đúng: ${escapeHtml(w.correct_ans)}</option>`
+      ).join('');
+      return `<select style="width:100%;max-width:210px;padding:5px 8px;border:1.5px solid #fecaca;border-radius:7px;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:700;">
+        <option>❌ Câu sai (${list.length}): ${nums}</option>
+        ${opts}
+      </select>`;
+    }
+
     function renderProgressBar(answered, total) {
       const a = Number(answered || 0);
       const t = Number(total || 0);
@@ -1000,9 +1002,10 @@
           <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
           <td>${s.status === 'submitted' ? '✅ Đã nộp' : '📝 Đang làm dở'}</td>
           <td>${renderProgressBar(s.answered_count, s.total_questions)}</td>
+          <td>${renderWrongDropdown(s.wrong_details)}</td>
           <td><b>${s.score !== null && s.score !== undefined ? s.score + '/' + s.max_score : '-'}</b></td>
         </tr>
-      `).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào làm bài tập này.</td></tr>';
+      `).join('') || '<tr><td colspan="7" style="color:var(--muted);">Chưa có học sinh nào làm bài tập này.</td></tr>';
     }
 
     async function exportHomeworkExcel() {
@@ -1112,9 +1115,10 @@
           <td>🔥 ${g.streak}</td>
           <td>🛡️ ${g.shield} &nbsp;|&nbsp; 🧲 ${g.absorb_shield} &nbsp;|&nbsp; ⚔️ ${g.attacks}</td>
           <td>${renderProgressBar(p.answered_count, p.total_questions)}</td>
+          <td>${renderWrongDropdown(p.wrong_details)}</td>
           <td><b>${sc}</b></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có học sinh nào vào phòng chơi.</td></tr>';
+      }).join('') || '<tr><td colspan="9" style="color:var(--muted);">Chưa có học sinh nào vào phòng chơi.</td></tr>';
     }
 
     async function endGameNow() {
@@ -1469,7 +1473,12 @@
       document.getElementById('statDone').textContent = done;
       document.getElementById('statViolStudents').textContent = violStudents;
       document.getElementById('statTotalViol').textContent = totalViol;
-      const sorted = [...sessions].sort((a, b) => (b.violation_count || 0) - (a.violation_count || 0));
+      const sorted = [...sessions].sort((a, b) => {
+        const sa = (a.score !== null && a.score !== undefined) ? Number(a.score) : -1;
+        const sb = (b.score !== null && b.score !== undefined) ? Number(b.score) : -1;
+        if (sb !== sa) return sb - sa;
+        return (b.answered_count || 0) - (a.answered_count || 0);
+      });
 
       // Game Control Panel
       const gameCard = document.getElementById('gameDashboardCard');
@@ -1506,30 +1515,46 @@
         hwCard.style.display = 'none';
       }
 
-      document.getElementById('monSummary').textContent = `Mã đề ${code} — Đang làm: ${doing} | Đã nộp: ${done} (cập nhật mỗi 3s)`;
-      document.getElementById('monTableBody').innerHTML = sorted.map(s => {
+      document.getElementById('monSummary').textContent = `📌 Mã đề ${code} — Đang làm: ${doing} | Đã nộp: ${done} (xếp theo điểm cao → thấp • cập nhật 3s)`;
+      document.getElementById('monCardGrid').innerHTML = sorted.map((s, idx) => {
         const v = s.violation_count || 0;
         const idle = s.idle_seconds || 0;
         const alerts = [];
         if (v > 0) alerts.push(`🚨 Rời tab: ${v} lần`);
         if (s.status === 'doing' && idle >= 30) alerts.push(`⚠️ Ngưng thao tác ${idle}s`);
-        const cls = alerts.length ? 'row-warn' : (s.status === 'submitted' ? 'row-done' : '');
+        const hasWarn = alerts.length > 0;
+        const isDone = s.status === 'submitted';
+        const borderCol = hasWarn ? '#ef4444' : (isDone ? '#22c55e' : '#cbd5e1');
+        const bgCol = hasWarn ? '#fff5f5' : (isDone ? '#f0fdf4' : '#ffffff');
         const sc = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
         const g = s.draft_answers && s.draft_answers._game;
         const gameStr = g ? `🏆 ${g.points}đ • 🔥${g.streak} • 🛡️${g.shield} 🧲${g.absorb_shield} ⚔️${g.attacks}` : '';
-        const detailCol = gameStr || alerts.join(' | ') || '🛡️ Bình thường';
-        return `<tr class="${cls}">
-          <td><b>🆔 ${escapeHtml(s.student_id)}</b></td>
-          <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
-          <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
-          <td>${renderProgressBar(s.answered_count, s.total_questions)}</td>
-          <td>${s.status === 'submitted' ? '✅ Đã nộp' : '🟢 Đang làm'}</td>
-          <td>${v > 0 ? `<span style="background:#fee2e2;color:#dc2626;padding:3px 10px;border-radius:999px;font-weight:800;">🚨 ${v} lần</span>` : '<span style="background:#dcfce7;color:#15803d;padding:3px 10px;border-radius:999px;font-weight:700;">0 lần</span>'}</td>
-          <td style="font-weight:600;color:${alerts.length ? '#dc2626' : (gameStr ? '#4f46e5' : '#16a34a')};">${detailCol}</td>
-          <td><b>${sc}</b></td>
-          <td><button class="btn" style="padding:4px 9px;font-size:12px;" onclick="resetStudent('${escapeHtml(code)}','${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🔄 Cho thi lại</button></td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="9" style="color:var(--muted);">Chưa có học sinh nào vào phòng thi.</td></tr>';
+        const statusBadge = isDone
+          ? '<span style="background:#dcfce7;color:#15803d;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;">✅ Đã nộp</span>'
+          : '<span style="background:#fef3c7;color:#92400e;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;">🟢 Đang làm</span>';
+
+        return `<div class="card" style="margin:0;padding:15px;border:2px solid ${borderCol};background:${bgCol};display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;">🧑‍🎓 ${escapeHtml(s.student_name)}</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">🆔 ${escapeHtml(s.student_id)} • 🏫 ${escapeHtml(s.student_class || '-')}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:17px;font-weight:900;color:var(--primary);">${sc}</div>
+              ${statusBadge}
+            </div>
+          </div>
+          ${renderProgressBar(s.answered_count, s.total_questions)}
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:6px;flex-wrap:wrap;">
+            <span style="font-weight:700;color:${hasWarn ? '#dc2626' : (gameStr ? '#4f46e5' : '#16a34a')};">${gameStr || alerts.join(' | ') || '🛡️ Bình thường'}</span>
+            <span style="font-weight:800;color:${v > 0 ? '#dc2626' : '#15803d'};">Vi phạm: ${v} lần</span>
+          </div>
+          <div>${renderWrongDropdown(s.wrong_details)}</div>
+          <div style="display:flex;justify-content:flex-end;margin-top:auto;">
+            <button class="btn" style="padding:4px 10px;font-size:12px;" onclick="resetStudent('${escapeHtml(code)}','${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🔄 Cho thi lại</button>
+          </div>
+        </div>`;
+      }).join('') || '<div style="color:var(--muted);padding:30px;text-align:center;grid-column:1/-1;">Chưa có học sinh nào vào phòng thi.</div>';
     }
 
     async function resetStudent(code, sid, name) {
@@ -1578,11 +1603,25 @@
       document.getElementById('scoreTableBody').innerHTML = (data.submissions || []).map((s, sIdx) => {
         const stuInfo = sMap[sIdx];
         const wCount = stuInfo ? stuInfo.wrong_count : 0;
-        const btnHtml = stuInfo
-          ? (wCount > 0
-              ? `<button class="btn btn-danger" style="padding:4px 10px;font-size:12px;" onclick="openStudentWrong(${sIdx})">🔍 Xem ${wCount} câu sai</button>`
-              : `<span style="color:#16a34a;font-weight:700;">✅ Đúng hết</span>`)
-          : '-';
+        const qStats = (lastWrongAnalysis && lastWrongAnalysis.question_stats) || [];
+        let btnHtml = '-';
+        if (stuInfo) {
+          if (wCount > 0) {
+            const wDetails = (stuInfo.wrong_items || []).map(wi => {
+              const q = qStats[wi.idx] || {};
+              return {
+                q_num: wi.idx + 1,
+                user_ans: formatUserAns(q, wi.user_ans),
+                correct_ans: q.qtype === 'MCQ'
+                  ? (['A','B','C','D','E','F'][(q.correct_indices || [0])[0]] || '?')
+                  : (q.qtype === 'BLANK' ? (q.short_answer || '') : 'Đ/S')
+              };
+            });
+            btnHtml = `<div style="display:flex;gap:6px;align-items:center;">${renderWrongDropdown(wDetails)}<button class="btn" style="padding:4px 8px;font-size:12px;" title="Xem chi tiết lời giải" onclick="openStudentWrong(${sIdx})">🔍</button></div>`;
+          } else {
+            btnHtml = '<span style="color:#16a34a;font-weight:700;">✅ Đúng hết</span>';
+          }
+        }
         return `<tr>
           <td><b>🆔 ${escapeHtml(s.student_id || '')}</b></td>
           <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
