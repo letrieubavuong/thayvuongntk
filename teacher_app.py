@@ -452,6 +452,49 @@ async def announce_exam(code: str, req: AnnounceReq):
     return {"ok": True, "announcement": exam["announcement"]}
 
 
+@local_app.post("/local/reopen-exam/{code}")
+async def reopen_exam(code: str):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi."}
+    exam["is_closed"] = False
+    exam["announcement"] = ""
+    c.save_exam(exam)
+    return {"ok": True}
+
+
+class CloneReq(BaseModel):
+    new_code: str = ""
+    new_title: str = ""
+
+
+@local_app.post("/local/clone-exam/{code}")
+async def clone_exam(code: str, req: CloneReq):
+    c = _get_client()
+    exam = c.get_exam(code)
+    if not exam:
+        return {"ok": False, "error": "Không tìm thấy đề thi gốc."}
+    new_code = "".join(ch for ch in req.new_code.strip().upper() if ch.isalnum() or ch in "-_")
+    if not new_code:
+        new_code = f"{exam['code']}-{''.join(random.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(3))}"
+    new_title = req.new_title.strip() or f"{exam.get('title', 'Đề thi')} ({new_code})"
+    c.save_exam({
+        "code": new_code,
+        "title": new_title,
+        "duration_minutes": exam.get("duration_minutes", 45),
+        "show_explanation": exam.get("show_explanation", True),
+        "lock_until_all_done": exam.get("lock_until_all_done", True),
+        "shuffle_per_student": exam.get("shuffle_per_student", False),
+        "is_closed": False,
+        "announcement": "",
+        "questions": exam.get("questions", []),
+    })
+    cfg = load_config()
+    web_url = cfg.get("web_url", DEFAULT_WEB_URL).rstrip("/") or DEFAULT_WEB_URL
+    return {"ok": True, "new_code": new_code, "student_url": f"{web_url}/?code={new_code}"}
+
+
 @local_app.post("/local/end-exam/{code}")
 async def end_exam(code: str):
     c = _get_client()

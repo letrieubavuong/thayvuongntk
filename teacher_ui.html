@@ -275,6 +275,8 @@
           <button class="btn" onclick="copyAnswerKey()">📋 Copy bảng đáp án</button>
           <button class="btn btn-success" onclick="copyStudentLink()">🔗 Copy link thi</button>
           <button class="btn btn-primary" onclick="saveAndRegrade()">💾 Lưu đáp án & Chấm lại điểm</button>
+          <button class="btn" onclick="reopenExam(document.getElementById('bankExamSelect').value)">🔓 Mở lại đề</button>
+          <button class="btn" onclick="cloneExamForClass()">📋 Nhân bản cho lớp khác</button>
         </div>
       </div>
 
@@ -300,6 +302,7 @@
           <button class="btn btn-primary" id="btnMonToggle" onclick="toggleMonitor()">▶️ Bắt đầu theo dõi (3s)</button>
           <button class="btn" onclick="addExtraTime(5)">⏱️ +5 phút</button>
           <button class="btn" onclick="addExtraTime(10)">⏱️ +10 phút</button>
+          <button class="btn btn-success" onclick="reopenExam(document.getElementById('monExamSelect').value)">🔓 Mở lại đề thi</button>
           <button class="btn btn-danger" onclick="endExamNow()">🛑 Kết thúc bài thi (Thu bài tất cả)</button>
         </div>
       </div>
@@ -966,6 +969,39 @@
         alert(`⏱️ Đã cộng thêm ${mins} phút! Tổng thời gian mới của đề ${code}: ${res.duration_minutes} phút.\nĐồng hồ trên máy học sinh sẽ tự động tăng sau tối đa 6 giây.`);
       } else {
         alert('❌ ' + (res.error || 'Lỗi cộng thời gian.'));
+      }
+    }
+
+    async function reopenExam(code) {
+      if (!code) return;
+      if (!confirm(`Mở khóa lại đề thi ${code} để học sinh khác có thể vào thi tiếp?`)) return;
+      const r = await fetch(`/local/reopen-exam/${encodeURIComponent(code)}`, { method: 'POST' });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`🔓 Đã mở khóa lại đề ${code}! Học sinh lớp khác có thể vào link cũ để thi ngay.`);
+        if (typeof fetchMonitor === 'function') fetchMonitor();
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi mở lại đề thi.'));
+      }
+    }
+
+    async function cloneExamForClass() {
+      const code = document.getElementById('bankExamSelect').value;
+      if (!code) return;
+      const newCode = prompt(`Nhập mã đề mới cho lớp khác (VD: ${code}-A2):`, `${code}-L2`);
+      if (newCode === null) return;
+      const r = await fetch(`/local/clone-exam/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_code: newCode })
+      });
+      const res = await r.json();
+      if (res.ok) {
+        navigator.clipboard.writeText(res.student_url).catch(() => {});
+        alert(`✅ Đã nhân bản thành mã đề mới: ${res.new_code}\nLink thi (đã copy):\n${res.student_url}`);
+        refreshExamList(false);
+      } else {
+        alert('❌ ' + (res.error || 'Lỗi nhân bản đề.'));
       }
     }
 
