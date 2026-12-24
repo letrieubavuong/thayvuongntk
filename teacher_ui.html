@@ -968,6 +968,21 @@
       }
     }
 
+    function renderProgressBar(answered, total) {
+      const a = Number(answered || 0);
+      const t = Number(total || 0);
+      const pct = t > 0 ? Math.min(100, Math.round((a / t) * 100)) : 0;
+      const color = pct === 100 ? '#16a34a' : '#4f46e5';
+      return `<div style="min-width:115px;">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;margin-bottom:3px;">
+          <span>${a}/${t} câu</span><span style="color:${color};">${pct}%</span>
+        </div>
+        <div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:${color};border-radius:999px;transition:width 0.25s;"></div>
+        </div>
+      </div>`;
+    }
+
     async function loadHomeworkProgress() {
       const code = document.getElementById('hwMonitorSelect').value;
       if (!code) return;
@@ -984,7 +999,7 @@
           <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
           <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
           <td>${s.status === 'submitted' ? '✅ Đã nộp' : '📝 Đang làm dở'}</td>
-          <td>${s.answered_count || 0}/${s.total_questions || 0} câu</td>
+          <td>${renderProgressBar(s.answered_count, s.total_questions)}</td>
           <td><b>${s.score !== null && s.score !== undefined ? s.score + '/' + s.max_score : '-'}</b></td>
         </tr>
       `).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào làm bài tập này.</td></tr>';
@@ -1096,7 +1111,7 @@
           <td><b style="color:var(--primary);font-size:14px;">🏆 ${g.points}đ</b></td>
           <td>🔥 ${g.streak}</td>
           <td>🛡️ ${g.shield} &nbsp;|&nbsp; 🧲 ${g.absorb_shield} &nbsp;|&nbsp; ⚔️ ${g.attacks}</td>
-          <td>${p.answered_count || 0}/${p.total_questions || 0}</td>
+          <td>${renderProgressBar(p.answered_count, p.total_questions)}</td>
           <td><b>${sc}</b></td>
         </tr>`;
       }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có học sinh nào vào phòng chơi.</td></tr>';
@@ -1507,7 +1522,7 @@
           <td><b>🆔 ${escapeHtml(s.student_id)}</b></td>
           <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
           <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
-          <td>${s.answered_count || 0}/${s.total_questions || 0}</td>
+          <td>${renderProgressBar(s.answered_count, s.total_questions)}</td>
           <td>${s.status === 'submitted' ? '✅ Đã nộp' : '🟢 Đang làm'}</td>
           <td>${v > 0 ? `<span style="background:#fee2e2;color:#dc2626;padding:3px 10px;border-radius:999px;font-weight:800;">🚨 ${v} lần</span>` : '<span style="background:#dcfce7;color:#15803d;padding:3px 10px;border-radius:999px;font-weight:700;">0 lần</span>'}</td>
           <td style="font-weight:600;color:${alerts.length ? '#dc2626' : (gameStr ? '#4f46e5' : '#16a34a')};">${detailCol}</td>
