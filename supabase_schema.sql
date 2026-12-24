@@ -60,3 +60,6 @@ alter table exams add column if not exists lock_until_all_done boolean not null 
 alter table exams add column if not exists announcement text not null default '';
 alter table exams add column if not exists shuffle_per_student boolean not null default false;
 alter table exams add column if not exists allowed_students jsonb not null default '[]'::jsonb;
+alter table exams add column if not exists mode text not null default 'exam'; -- 'exam' | 'homework' | 'game'
+alter table exams add column if not exists assigned_at text not null default '';
+alter table exams add column if not exists due_at text not null default '';

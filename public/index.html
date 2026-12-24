@@ -431,8 +431,9 @@
       <div id="joinErr" class="err-msg"></div>
     </div>
 
-    <!-- Step 2: Taking Exam -->
+    <!-- Step 2: Taking Exam / Homework -->
     <div id="examView" style="display:none;">
+      <div id="homeworkBanner" style="display:none;background:#eff6ff;border:1.5px solid #93c5fd;color:#1e3a8a;border-radius:12px;padding:10px 16px;margin-bottom:14px;font-size:13.5px;font-weight:600;"></div>
       <div id="teacherNotice" style="display:none;position:sticky;top:72px;z-index:25;background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:14px;font-weight:700;box-shadow:0 8px 24px rgba(245,158,11,0.25);">
         📢 <span style="text-transform:uppercase;">Thông báo từ Giáo viên:</span> <span id="teacherNoticeText" style="font-weight:600;color:#0f172a;"></span>
       </div>
@@ -451,6 +452,47 @@
           <div id="navGrid" class="nav-grid"></div>
           <button class="btn-submit" onclick="submitExam(false)">✅ Nộp bài thi</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Step 2B: Game Mode -->
+    <div id="gameView" style="display:none;">
+      <div class="card" style="background:linear-gradient(135deg,#1e1b4b,#4338ca);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:18px;font-weight:900;">🏆 <span id="gPoints">0</span> điểm</span>
+          <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🔥 Chuỗi: <span id="gStreak">0</span></span>
+          <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🛡️ Khiên: <span id="gShield">0</span></span>
+          <span style="background:rgba(255,255,255,0.16);padding:5px 12px;border-radius:999px;font-weight:700;">🧲 Hấp thụ: <span id="gAbsorb">0</span></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="btnUseAttack" onclick="openAttackModal()" style="display:none;background:#ef4444;color:#fff;border:none;padding:9px 16px;border-radius:10px;font-weight:800;box-shadow:0 4px 12px rgba(239,68,68,0.4);">⚔️ Tấn công (<span id="gAttacks">0</span>)</button>
+          <span style="font-size:13px;font-weight:700;">Câu <span id="gQPos">1</span>/<span id="gQTotal">0</span></span>
+        </div>
+      </div>
+
+      <div class="exam-layout">
+        <div>
+          <div id="gameQuestionCard" class="card"></div>
+          <div id="gameFeedbackCard" class="card" style="display:none;"></div>
+        </div>
+        <div class="card sidebar" style="top:82px;">
+          <div style="font-size:13px;font-weight:800;color:var(--primary);margin-bottom:10px;">🏅 BẢNG XẾP HẠNG TRỰC TIẾP</div>
+          <div id="gameLeaderboard" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;"></div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">📢 NHẬT KÝ CHIẾN ĐẤU</div>
+          <div id="gameEvents" style="font-size:12px;color:var(--text);display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Attack Modal -->
+    <div id="attackModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:110;align-items:center;justify-content:center;padding:20px;">
+      <div class="card" style="max-width:480px;width:100%;max-height:80vh;display:flex;flex-direction:column;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <b style="font-size:17px;color:var(--danger);">⚔️ Chọn đối thủ để tấn công (cướp 200đ)</b>
+          <button onclick="document.getElementById('attackModal').style.display='none'" style="padding:5px 10px;">✖️</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 12px;">Cẩn thận! Đối thủ có thể đang giữ 🛡️ Khiên hoặc 🧲 Khiên hấp thụ (cướp ngược 200đ).</p>
+        <div id="attackTargetList" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </div>
 
@@ -856,16 +898,221 @@
       currentExam = rdata;
       answers = {};
       document.getElementById('joinView').style.display = 'none';
-      document.getElementById('examView').style.display = 'block';
       document.getElementById('headerInfo').textContent = `${currentExam.title} • ${name} (${currentStudentId})`;
+
+      if (currentExam.mode === 'game') {
+        document.getElementById('gameView').style.display = 'block';
+        startGameMode();
+        return;
+      }
+
+      document.getElementById('examView').style.display = 'block';
+      if (currentExam.mode === 'homework') {
+        const hw = document.getElementById('homeworkBanner');
+        hw.style.display = 'block';
+        const dueTxt = currentExam.due_at ? currentExam.due_at.replace('T', ' ') : 'Không giới hạn';
+        hw.innerHTML = `📚 <b>BÀI TẬP VỀ NHÀ</b> • Hạn nộp: <b>${escapeHtml(dueTxt)}</b> (Hệ thống tự lưu bài làm để bạn làm tiếp bất kỳ lúc nào trước hạn nộp)`;
+        document.getElementById('timerBox').textContent = '📚 BTVN';
+      }
 
       renderQuestions();
       restoreDraftAnswers(jdata.draft_answers || {});
       updateProgressUI();
-      setupAntiCheat(name, currentStudentId);
-      if (jdata.violation_count) violationCount = jdata.violation_count;
-      startTimer(jdata.remaining_seconds || (currentExam.duration_minutes * 60));
+      if (currentExam.mode !== 'homework') {
+        setupAntiCheat(name, currentStudentId);
+        if (jdata.violation_count) violationCount = jdata.violation_count;
+        startTimer(jdata.remaining_seconds || (currentExam.duration_minutes * 60));
+      }
       heartbeatInterval = setInterval(sendHeartbeat, 6000);
+    }
+
+    // ==================== GAME MODE LOGIC ====================
+    let gameIdx = 0;
+    let gameDraftAns = null;
+    let gameStatePoll = null;
+    let gameState = { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0, answered: {}, events: [] };
+    let gamePlayers = [];
+
+    function startGameMode() {
+      const qs = currentExam.questions || [];
+      gameIdx = 0;
+      document.getElementById('gQTotal').textContent = qs.length;
+      pollGameState();
+      gameStatePoll = setInterval(pollGameState, 4000);
+      renderGameQuestion();
+    }
+
+    async function pollGameState() {
+      if (!currentExam || !currentStudentId) return;
+      try {
+        const r = await fetch(`/api/game/${encodeURIComponent(currentExam.code)}/state?student_id=${encodeURIComponent(currentStudentId)}`);
+        const d = await r.json();
+        if (d.ok) {
+          gameState = d.game || gameState;
+          gamePlayers = d.players || [];
+          updateGameHud();
+          // Skip already-answered questions if resuming
+          const qs = currentExam.questions || [];
+          while (gameIdx < qs.length && gameState.answered && gameState.answered[String(qs[gameIdx].idx)]) {
+            gameIdx++;
+          }
+          if (gameIdx >= qs.length && document.getElementById('gameFeedbackCard').style.display === 'none') {
+            finishGameScreen();
+          }
+        }
+      } catch (e) {}
+    }
+
+    function updateGameHud() {
+      document.getElementById('gPoints').textContent = gameState.points || 0;
+      document.getElementById('gStreak').textContent = gameState.streak || 0;
+      document.getElementById('gShield').textContent = gameState.shield || 0;
+      document.getElementById('gAbsorb').textContent = gameState.absorb_shield || 0;
+      const atk = gameState.attacks || 0;
+      document.getElementById('gAttacks').textContent = atk;
+      document.getElementById('btnUseAttack').style.display = atk > 0 ? 'inline-block' : 'none';
+
+      document.getElementById('gameLeaderboard').innerHTML = gamePlayers.slice(0, 10).map((p, idx) => {
+        const me = (p.student_id || '').toUpperCase() === currentStudentId;
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
+        return `<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:${me ? '#eef2ff' : '#f8fafc'};border:1px solid ${me ? '#818cf8' : '#e2e8f0'};font-size:13px;">
+          <span>${medal} <b>${escapeHtml(p.student_name)}</b></span>
+          <span style="font-weight:800;color:var(--primary);">${p.points}đ</span>
+        </div>`;
+      }).join('');
+
+      document.getElementById('gameEvents').innerHTML = (gameState.events || []).map(ev =>
+        `<div style="padding:6px 8px;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;">${escapeHtml(ev)}</div>`
+      ).join('') || '<div style="color:var(--muted);">Chưa có sự kiện nào.</div>';
+    }
+
+    function renderGameQuestion() {
+      const qs = currentExam.questions || [];
+      if (gameIdx >= qs.length) { finishGameScreen(); return; }
+      const q = qs[gameIdx];
+      gameDraftAns = q.qtype === 'TF' ? new Array(q.options.length).fill(null) : null;
+      document.getElementById('gQPos').textContent = gameIdx + 1;
+      document.getElementById('gameFeedbackCard').style.display = 'none';
+
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+      let body = '';
+      if (q.qtype === 'MCQ') {
+        body = `<div class="opt-list">` + q.options.map((opt, oIdx) => `
+          <div class="opt-row" id="gopt-${oIdx}" onclick="pickGameMcq(${oIdx})">
+            <b>${letters[oIdx] || (oIdx+1)}.</b> <span>${escapeHtml(opt)}</span>
+          </div>
+        `).join('') + `</div>`;
+      } else if (q.qtype === 'TF') {
+        body = q.options.map((stmt, sIdx) => `
+          <div class="tf-row">
+            <div><b>${String.fromCharCode(97 + sIdx)})</b> ${escapeHtml(stmt)}</div>
+            <div class="tf-btns">
+              <button type="button" class="tf-btn" id="gtf-${sIdx}-t" onclick="pickGameTf(${sIdx}, true)">Đúng</button>
+              <button type="button" class="tf-btn" id="gtf-${sIdx}-f" onclick="pickGameTf(${sIdx}, false)">Sai</button>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        body = `<input class="blank-input" id="gblank" type="text" placeholder="Nhập đáp án..." oninput="gameDraftAns=this.value" />`;
+      }
+
+      const card = document.getElementById('gameQuestionCard');
+      card.innerHTML = `
+        <div class="q-header"><span class="q-num">Câu ${gameIdx + 1}</span><span class="q-badge badge-${q.qtype}">${q.qtype}</span></div>
+        <div class="q-stem">${renderStemWithFigures(q.stem, q.figures)}</div>
+        ${body}
+        <button class="btn-primary" style="margin-top:16px;" onclick="submitGameAnswer()">⚡ Trả lời & Kiểm tra</button>
+      `;
+      renderMath(card);
+    }
+
+    function pickGameMcq(dispOptIdx) {
+      const q = currentExam.questions[gameIdx];
+      gameDraftAns = q.option_order ? q.option_order[dispOptIdx] : dispOptIdx;
+      q.options.forEach((_, i) => document.getElementById(`gopt-${i}`).classList.toggle('selected', i === dispOptIdx));
+    }
+
+    function pickGameTf(sIdx, val) {
+      gameDraftAns[sIdx] = val;
+      document.getElementById(`gtf-${sIdx}-t`).classList.toggle('active-true', val === true);
+      document.getElementById(`gtf-${sIdx}-f`).classList.toggle('active-false', val === false);
+    }
+
+    async function submitGameAnswer() {
+      const q = currentExam.questions[gameIdx];
+      if (gameDraftAns === null || (q.qtype === 'BLANK' && !String(gameDraftAns || '').trim())) {
+        alert('Hãy chọn hoặc nhập đáp án trước nhé!');
+        return;
+      }
+      const r = await fetch(`/api/game/${encodeURIComponent(currentExam.code)}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: currentStudentId, q_idx: q.idx, answer: gameDraftAns })
+      });
+      const res = await r.json();
+      if (!r.ok || !res.ok) { alert(res.detail || 'Lỗi gửi đáp án.'); return; }
+      gameState = res.game || gameState;
+      updateGameHud();
+
+      const fb = document.getElementById('gameFeedbackCard');
+      fb.style.display = 'block';
+      const title = res.is_correct ? `✅ CHÍNH XÁC! +${res.gained} điểm` : (res.ratio > 0 ? `👍 Đúng một phần! +${res.gained} điểm` : `❌ Chưa chính xác!`);
+      const color = res.ratio > 0 ? '#15803d' : '#dc2626';
+      const rewardHtml = res.reward ? `<div style="margin-top:8px;padding:8px 12px;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;font-weight:700;color:#92400e;">🎁 ${escapeHtml(res.reward)}</div>` : '';
+      const btnText = res.finished ? '🏁 Xem kết quả chung cuộc' : '➡️ Sang câu tiếp theo';
+      const nextFn = res.finished ? 'finishGameScreen()' : 'nextGameQuestion()';
+      fb.innerHTML = `
+        <h3 style="margin:0;color:${color};">${title}</h3>
+        ${rewardHtml}
+        ${res.explanation ? `<div class="explain-box"><b>💡 Giải thích:</b><br>${escapeHtml(res.explanation)}</div>` : ''}
+        <button class="btn-submit" style="margin-top:12px;" onclick="${nextFn}">${btnText}</button>
+      `;
+      renderMath(fb);
+    }
+
+    function nextGameQuestion() {
+      gameIdx++;
+      renderGameQuestion();
+    }
+
+    function openAttackModal() {
+      const list = document.getElementById('attackTargetList');
+      const others = gamePlayers.filter(p => (p.student_id || '').toUpperCase() !== currentStudentId);
+      list.innerHTML = others.map(p => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:10px;">
+          <div><b>🧑‍🎓 ${escapeHtml(p.student_name)}</b> <span style="color:var(--muted);font-size:12px;">(${p.points}đ)</span></div>
+          <button onclick="doAttack('${escapeHtml(p.student_id)}')" style="background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:700;">⚔️ Tấn công</button>
+        </div>
+      `).join('') || '<div style="color:var(--muted);text-align:center;padding:20px;">Chưa có đối thủ nào khác trong phòng.</div>';
+      document.getElementById('attackModal').style.display = 'flex';
+    }
+
+    async function doAttack(targetId) {
+      const r = await fetch(`/api/game/${encodeURIComponent(currentExam.code)}/attack`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: currentStudentId, target_id: targetId })
+      });
+      const res = await r.json();
+      document.getElementById('attackModal').style.display = 'none';
+      if (!r.ok || !res.ok) { alert(res.detail || 'Không thể tấn công.'); return; }
+      gameState = res.game || gameState;
+      alert(res.message);
+      pollGameState();
+    }
+
+    function finishGameScreen() {
+      clearInterval(gameStatePoll);
+      document.getElementById('gameView').style.display = 'none';
+      const rv = document.getElementById('resultView');
+      rv.style.display = 'block';
+      rv.innerHTML = `
+        <div class="score-banner">
+          <div style="font-size:14px;font-weight:700;color:var(--muted);">🏁 HOÀN THÀNH TRÒ CHƠI — THẦY VƯƠNG NTK</div>
+          <div class="score-big">🏆 ${gameState.points || 0} điểm</div>
+          <div style="font-size:14px;margin-top:8px;">Cảm ơn bạn đã tham gia! Điểm làm bài đã được lưu tự động về bảng điểm của Giáo viên.</div>
+        </div>
+      `;
     }
 
     function startTimer(seconds) {

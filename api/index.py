@@ -74,6 +74,9 @@ class CreateExamReq(BaseModel):
     lock_until_all_done: bool = True
     shuffle_per_student: bool = False
     allowed_students: List[Dict[str, str]] = []
+    mode: str = "exam"  # "exam" | "homework" | "game"
+    assigned_at: str = ""
+    due_at: str = ""
     questions: List[Dict[str, Any]]
 
 
@@ -195,6 +198,9 @@ async def admin_create_exam(
         "lock_until_all_done": bool(req.lock_until_all_done),
         "shuffle_per_student": bool(req.shuffle_per_student),
         "allowed_students": req.allowed_students,
+        "mode": req.mode if req.mode in ("exam", "homework", "game") else "exam",
+        "assigned_at": req.assigned_at.strip(),
+        "due_at": req.due_at.strip(),
         "questions": req.questions,
     }
     try:
@@ -316,6 +322,9 @@ async def student_get_exam(code: str, student_id: Optional[str] = None):
         "title": exam["title"],
         "duration_minutes": exam.get("duration_minutes", 45),
         "shuffle_per_student": bool(exam.get("shuffle_per_student", False)),
+        "mode": exam.get("mode", "exam"),
+        "assigned_at": exam.get("assigned_at", ""),
+        "due_at": exam.get("due_at", ""),
         "questions": safe_questions,
     }
 
@@ -362,6 +371,21 @@ async def student_join_exam(code: str, req: JoinReq):
             status_code=403,
             detail="Đề thi này đã được giáo viên kết thúc.",
         )
+
+    if exam.get("mode") == "homework" and exam.get("due_at"):
+        try:
+            due_dt = datetime.fromisoformat(exam["due_at"].replace("Z", "+00:00"))
+            if due_dt.tzinfo is None:
+                due_dt = due_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > due_dt:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Bài tập về nhà này đã quá hạn nộp ({exam['due_at']}).",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            pass
 
     existing = await get_session(exam["code"], sid)
     if existing and existing.get("status") == "submitted":
@@ -601,6 +625,21 @@ async def student_submit_exam(code: str, req: SubmitReq):
             detail="Đề thi này đã được giáo viên kết thúc.",
         )
 
+    if exam.get("mode") == "homework" and exam.get("due_at"):
+        try:
+            due_dt = datetime.fromisoformat(exam["due_at"].replace("Z", "+00:00"))
+            if due_dt.tzinfo is None:
+                due_dt = due_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > due_dt:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Bài tập về nhà này đã quá hạn nộp ({exam['due_at']}).",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
     existing = await get_session(exam["code"], sid)
     if existing and existing.get("status") == "submitted":
         if exam.get("is_closed"):
@@ -702,6 +741,242 @@ async def student_check_review(code: str, student_id: str):
     ans = (my_sub or {}).get("answers") or sess.get("draft_answers") or {}
     graded = grade_exam_answers(exam, ans)
     return {"unlocked": True, **graded}
+
+
+class GameAnswerReq(BaseModel):
+    student_id: str
+    q_idx: int
+    answer: Any
+
+
+class GameAttackReq(BaseModel):
+    student_id: str
+    target_id: str
+
+
+def _default_game_state() -> Dict[str, Any]:
+    return {
+        "points": 0,
+        "streak": 0,
+        "shield": 0,
+        "absorb_shield": 0,
+        "attacks": 0,
+        "answered": {},
+        "events": [],
+    }
+
+
+def _get_game_state(sess: Dict[str, Any]) -> Dict[str, Any]:
+    draft = dict(sess.get("draft_answers") or {})
+    g = dict(draft.get("_game") or _default_game_state())
+    for k, v in _default_game_state().items():
+        g.setdefault(k, v if not isinstance(v, (dict, list)) else type(v)(v))
+    return g
+
+
+@app.post("/api/game/{code}/answer")
+async def game_answer_question(code: str, req: GameAnswerReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã trò chơi.")
+    sid = req.student_id.strip().upper()
+    sess = await get_session(exam["code"], sid)
+    if not sess:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiên chơi.")
+
+    questions = exam.get("questions", [])
+    if req.q_idx < 0 or req.q_idx >= len(questions):
+        raise HTTPException(status_code=400, detail="Câu hỏi không hợp lệ.")
+
+    draft = dict(sess.get("draft_answers") or {})
+    g = _get_game_state(sess)
+    q_key = str(req.q_idx)
+
+    # Prevent re-answering the same question for extra points
+    if q_key in g["answered"]:
+        return {"ok": True, "already_answered": True, "game": g}
+
+    # Grade single question using grade_exam_answers
+    single_res = grade_exam_answers({"questions": [questions[req.q_idx]], "show_explanation": exam.get("show_explanation", True)}, {"0": req.answer})
+    item = single_res["review"][0]
+    is_correct = bool(item["is_correct"])
+    ratio = (item["earned"] / item["max"]) if item["max"] > 0 else 0.0
+
+    gained = 0
+    reward_msg = ""
+    if ratio > 0:
+        g["streak"] = int(g["streak"]) + 1
+        base = int(round(200 * ratio))
+        bonus = max(0, g["streak"] - 1) * 50 if is_correct else 0
+        gained = base + bonus
+        g["points"] = int(g["points"]) + gained
+
+        # Streak rewards: 2 -> Shield, 3 -> Attack, 5 -> Absorb Shield
+        st = g["streak"]
+        if st % 5 == 0:
+            g["absorb_shield"] = int(g["absorb_shield"]) + 1
+            reward_msg = "🧲 Chuỗi 5 câu đúng! Nhận Khiên hấp thụ (cướp lại 200đ khi bị tấn công)"
+        elif st % 3 == 0:
+            g["attacks"] = int(g["attacks"]) + 1
+            reward_msg = "⚔️ Chuỗi 3 câu đúng! Nhận 1 lượt Tấn công cướp 200đ"
+        elif st % 2 == 0:
+            g["shield"] = int(g["shield"]) + 1
+            reward_msg = "🛡️ Chuỗi câu đúng! Nhận Khiên bảo vệ"
+    else:
+        g["streak"] = 0
+
+    g["answered"][q_key] = True
+    draft[q_key] = req.answer
+    draft["_game"] = g
+    answered_cnt = len(g["answered"])
+    finished = answered_cnt >= len(questions)
+
+    sess_payload: Dict[str, Any] = {
+        "exam_code": exam["code"],
+        "student_id": sid,
+        "student_name": sess.get("student_name", ""),
+        "student_class": sess.get("student_class", ""),
+        "status": "submitted" if finished else "doing",
+        "answered_count": answered_cnt,
+        "total_questions": len(questions),
+        "draft_answers": draft,
+    }
+
+    final_grade = None
+    if finished:
+        clean_ans = {k: v for k, v in draft.items() if k != "_game"}
+        final_grade = grade_exam_answers(exam, clean_ans)
+        sess_payload["score"] = final_grade["score"]
+        sess_payload["max_score"] = final_grade["max_score"]
+        await save_submission({
+            "exam_code": exam["code"],
+            "student_id": sid,
+            "student_name": sess.get("student_name", ""),
+            "student_class": sess.get("student_class", ""),
+            "score": final_grade["score"],
+            "max_score": final_grade["max_score"],
+            "part1_score": final_grade["part1_score"],
+            "part2_score": final_grade["part2_score"],
+            "part3_score": final_grade["part3_score"],
+            "answers": clean_ans,
+        })
+
+    await upsert_session(sess_payload)
+
+    return {
+        "ok": True,
+        "is_correct": is_correct,
+        "ratio": ratio,
+        "gained": gained,
+        "reward": reward_msg,
+        "correct_indices": item["correct_indices"],
+        "short_answer": item["short_answer"],
+        "explanation": item.get("explanation", ""),
+        "explanation_figures": item.get("explanation_figures", []),
+        "game": g,
+        "finished": finished,
+        "final_grade": final_grade,
+    }
+
+
+@app.post("/api/game/{code}/attack")
+async def game_attack_player(code: str, req: GameAttackReq):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã trò chơi.")
+    atk_id = req.student_id.strip().upper()
+    tgt_id = req.target_id.strip().upper()
+    if atk_id == tgt_id:
+        raise HTTPException(status_code=400, detail="Không thể tự tấn công chính mình.")
+
+    atk_sess = await get_session(exam["code"], atk_id)
+    tgt_sess = await get_session(exam["code"], tgt_id)
+    if not atk_sess or not tgt_sess:
+        raise HTTPException(status_code=404, detail="Không tìm thấy người chơi.")
+
+    atk_draft = dict(atk_sess.get("draft_answers") or {})
+    tgt_draft = dict(tgt_sess.get("draft_answers") or {})
+    g_atk = _get_game_state(atk_sess)
+    g_tgt = _get_game_state(tgt_sess)
+
+    if int(g_atk["attacks"]) <= 0:
+        raise HTTPException(status_code=400, detail="Bạn chưa có lượt Tấn công nào!")
+
+    g_atk["attacks"] = int(g_atk["attacks"]) - 1
+    atk_name = atk_sess.get("student_name", atk_id)
+    tgt_name = tgt_sess.get("student_name", tgt_id)
+
+    if int(g_tgt["absorb_shield"]) > 0:
+        g_tgt["absorb_shield"] = int(g_tgt["absorb_shield"]) - 1
+        steal = min(200, int(g_atk["points"]))
+        g_atk["points"] = int(g_atk["points"]) - steal
+        g_tgt["points"] = int(g_tgt["points"]) + steal
+        outcome = f"🧲 {tgt_name} có Khiên hấp thụ! Bạn bị cướp ngược {steal} điểm!"
+        tgt_msg = f"🧲 Khiên hấp thụ đã chặn {atk_name} và cướp lại +{steal} điểm!"
+    elif int(g_tgt["shield"]) > 0:
+        g_tgt["shield"] = int(g_tgt["shield"]) - 1
+        outcome = f"🛡️ {tgt_name} có Khiên bảo vệ! Đòn tấn công bị chặn (khiên của đối thủ đã vỡ)."
+        tgt_msg = f"🛡️ Khiên bảo vệ đã đỡ đòn tấn công từ {atk_name}!"
+    else:
+        steal = min(200, int(g_tgt["points"]))
+        g_tgt["points"] = int(g_tgt["points"]) - steal
+        g_atk["points"] = int(g_atk["points"]) + steal
+        outcome = f"⚔️ Tấn công thành công! Cướp được +{steal} điểm từ {tgt_name}!"
+        tgt_msg = f"💥 Bạn vừa bị {atk_name} tấn công cướp mất {steal} điểm!"
+
+    g_atk["events"] = ([outcome] + list(g_atk["events"]))[:6]
+    g_tgt["events"] = ([tgt_msg] + list(g_tgt["events"]))[:6]
+    atk_draft["_game"] = g_atk
+    tgt_draft["_game"] = g_tgt
+
+    await upsert_session({
+        "exam_code": exam["code"],
+        "student_id": atk_id,
+        "student_name": atk_name,
+        "student_class": atk_sess.get("student_class", ""),
+        "status": atk_sess.get("status", "doing"),
+        "answered_count": atk_sess.get("answered_count", 0),
+        "total_questions": atk_sess.get("total_questions", 0),
+        "draft_answers": atk_draft,
+    })
+    await upsert_session({
+        "exam_code": exam["code"],
+        "student_id": tgt_id,
+        "student_name": tgt_name,
+        "student_class": tgt_sess.get("student_class", ""),
+        "status": tgt_sess.get("status", "doing"),
+        "answered_count": tgt_sess.get("answered_count", 0),
+        "total_questions": tgt_sess.get("total_questions", 0),
+        "draft_answers": tgt_draft,
+    })
+
+    return {"ok": True, "message": outcome, "game": g_atk}
+
+
+@app.get("/api/game/{code}/state")
+async def game_get_state(code: str, student_id: str = ""):
+    exam = await get_exam(code)
+    if not exam:
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã trò chơi.")
+    sessions = await list_sessions(exam["code"])
+    sid = student_id.strip().upper()
+    my_game = _default_game_state()
+    players = []
+    for s in sessions:
+        g = _get_game_state(s)
+        if (s.get("student_id") or "").upper() == sid:
+            my_game = g
+        players.append({
+            "student_id": s.get("student_id", ""),
+            "student_name": s.get("student_name", ""),
+            "points": g["points"],
+            "streak": g["streak"],
+            "answered_count": s.get("answered_count", 0),
+            "total_questions": s.get("total_questions", 0),
+            "status": s.get("status", "doing"),
+        })
+    players.sort(key=lambda x: x["points"], reverse=True)
+    return {"ok": True, "game": my_game, "players": players, "exam_ended": bool(exam.get("is_closed"))}
 
 
 class _VercelPathMiddleware:

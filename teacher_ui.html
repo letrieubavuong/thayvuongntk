@@ -209,10 +209,22 @@
             </div>
             <textarea id="texInput" placeholder="Hoặc dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
 
-            <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:12px;">
-              <div class="field"><label>Tên đề thi</label><input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" /></div>
+            <div style="display:grid;grid-template-columns:1.5fr 1fr 0.7fr;gap:8px;margin-top:12px;">
+              <div class="field"><label>Tên đề / Bài tập</label><input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" /></div>
               <div class="field"><label>Mã đề (tự sinh nếu trống)</label><input type="text" id="examCode" placeholder="VATLI12" style="text-transform:uppercase;" /></div>
               <div class="field"><label>Phút</label><input type="number" id="examDuration" value="45" min="1" /></div>
+            </div>
+            <div class="field">
+              <label>🎯 Hình thức giao bài</label>
+              <select id="examMode" onchange="onModeChange()">
+                <option value="exam">📝 Thi trực tuyến (Chấm điểm & Giám sát)</option>
+                <option value="homework">📚 Giao bài tập về nhà (Có ngày giao & hạn nộp)</option>
+                <option value="game">🎮 Chế độ Trò chơi (Chuỗi đúng + Khiên + Tấn công)</option>
+              </select>
+            </div>
+            <div id="homeworkDates" style="display:none;grid-template-columns:1fr 1fr;gap:8px;background:#eff6ff;padding:10px;border-radius:10px;border:1px solid #bfdbfe;margin-bottom:10px;">
+              <div class="field" style="margin:0;"><label>📅 Ngày giao</label><input type="datetime-local" id="assignedAt" /></div>
+              <div class="field" style="margin:0;"><label>⏰ Hạn nộp</label><input type="datetime-local" id="dueAt" /></div>
             </div>
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
@@ -776,6 +788,19 @@
       }
     }
 
+    function onModeChange() {
+      const m = document.getElementById('examMode').value;
+      const hw = document.getElementById('homeworkDates');
+      hw.style.display = m === 'homework' ? 'grid' : 'none';
+      if (m === 'homework' && !document.getElementById('assignedAt').value) {
+        const now = new Date();
+        const due = new Date(now.getTime() + 3 * 86400000);
+        const fmt = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        document.getElementById('assignedAt').value = fmt(now);
+        document.getElementById('dueAt').value = fmt(due);
+      }
+    }
+
     async function publishExams() {
       if (!examSets.length || !examSets[0].length) {
         showStatus('createStatus', 'Vui lòng phân tích file .tex trước.', 'err');
@@ -793,6 +818,9 @@
           lock_until_all_done: document.getElementById('lockUntilAllDone').checked,
           shuffle_per_student: document.getElementById('shufflePerStudent').checked,
           allowed_students: parseRosterText(),
+          mode: document.getElementById('examMode').value,
+          assigned_at: document.getElementById('assignedAt').value,
+          due_at: document.getElementById('dueAt').value,
           sets: examSets
         })
       });
@@ -1113,6 +1141,9 @@
         if (s.status === 'doing' && idle >= 30) alerts.push(`⚠️ Ngưng thao tác ${idle}s`);
         const cls = alerts.length ? 'row-warn' : (s.status === 'submitted' ? 'row-done' : '');
         const sc = s.score !== null && s.score !== undefined ? `${s.score}/${s.max_score}` : '-';
+        const g = s.draft_answers && s.draft_answers._game;
+        const gameStr = g ? `🏆 ${g.points}đ • 🔥${g.streak} • 🛡️${g.shield} 🧲${g.absorb_shield} ⚔️${g.attacks}` : '';
+        const detailCol = gameStr || alerts.join(' | ') || '🛡️ Bình thường';
         return `<tr class="${cls}">
           <td><b>🆔 ${escapeHtml(s.student_id)}</b></td>
           <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
@@ -1120,7 +1151,7 @@
           <td>${s.answered_count || 0}/${s.total_questions || 0}</td>
           <td>${s.status === 'submitted' ? '✅ Đã nộp' : '🟢 Đang làm'}</td>
           <td>${v > 0 ? `<span style="background:#fee2e2;color:#dc2626;padding:3px 10px;border-radius:999px;font-weight:800;">🚨 ${v} lần</span>` : '<span style="background:#dcfce7;color:#15803d;padding:3px 10px;border-radius:999px;font-weight:700;">0 lần</span>'}</td>
-          <td style="font-weight:600;color:${alerts.length ? '#dc2626' : '#16a34a'};">${alerts.join(' | ') || '🛡️ Bình thường'}</td>
+          <td style="font-weight:600;color:${alerts.length ? '#dc2626' : (gameStr ? '#4f46e5' : '#16a34a')};">${detailCol}</td>
           <td><b>${sc}</b></td>
           <td><button class="btn" style="padding:4px 9px;font-size:12px;" onclick="resetStudent('${escapeHtml(code)}','${escapeHtml(s.student_id)}','${escapeHtml(s.student_name)}')">🔄 Cho thi lại</button></td>
         </tr>`;

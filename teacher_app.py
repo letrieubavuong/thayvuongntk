@@ -109,7 +109,7 @@ class SupabaseClient:
         self._post_with_column_fallback(
             "exams",
             exam,
-            ("shuffle_per_student", "lock_until_all_done", "is_closed", "announcement", "allowed_students"),
+            ("shuffle_per_student", "lock_until_all_done", "is_closed", "announcement", "allowed_students", "mode", "assigned_at", "due_at"),
             timeout=30,
         )
 
@@ -229,6 +229,9 @@ class PublishReq(BaseModel):
     lock_until_all_done: bool = True
     shuffle_per_student: bool = False
     allowed_students: List[Dict[str, str]] = []
+    mode: str = "exam"
+    assigned_at: str = ""
+    due_at: str = ""
     sets: List[List[Dict[str, Any]]]
 
 
@@ -394,6 +397,9 @@ async def publish_sets(req: PublishReq):
                 "lock_until_all_done": bool(req.lock_until_all_done),
                 "shuffle_per_student": bool(req.shuffle_per_student),
                 "allowed_students": req.allowed_students,
+                "mode": req.mode if req.mode in ("exam", "homework", "game") else "exam",
+                "assigned_at": req.assigned_at.strip(),
+                "due_at": req.due_at.strip(),
                 "questions": clean_qs,
             })
             links.append({"code": code, "url": f"{web_url}/?code={code}"})
