@@ -175,7 +175,9 @@
     </div>
 
     <button class="nav-btn active" onclick="switchView('create', this)">📝 Soạn & Xuất bản đề</button>
-    <button class="nav-btn" onclick="switchView('bank', this)">📚 Kho đề & Đáp án</button>
+    <button class="nav-btn" onclick="switchView('homework', this)">📚 Giao bài tập về nhà</button>
+    <button class="nav-btn" onclick="switchView('game', this)">🎮 Chế độ Trò chơi</button>
+    <button class="nav-btn" onclick="switchView('bank', this)">🗂️ Kho đề & Đáp án</button>
     <button class="nav-btn" onclick="switchView('monitor', this)">👁️ Theo dõi trực tiếp</button>
     <button class="nav-btn" onclick="switchView('scores', this)">📊 Bảng điểm & Excel</button>
     <button class="nav-btn" onclick="switchView('settings', this)">⚙️ Kết nối Supabase</button>
@@ -210,21 +212,9 @@
             <textarea id="texInput" placeholder="Hoặc dán mã \begin{ex} ... \end{ex} vào đây..."></textarea>
 
             <div style="display:grid;grid-template-columns:1.5fr 1fr 0.7fr;gap:8px;margin-top:12px;">
-              <div class="field"><label>Tên đề / Bài tập</label><input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" /></div>
+              <div class="field"><label>Tên đề thi</label><input type="text" id="examTitle" value="Đề kiểm tra - Thầy Vương NTK" /></div>
               <div class="field"><label>Mã đề (tự sinh nếu trống)</label><input type="text" id="examCode" placeholder="VATLI12" style="text-transform:uppercase;" /></div>
               <div class="field"><label>Phút</label><input type="number" id="examDuration" value="45" min="1" /></div>
-            </div>
-            <div class="field">
-              <label>🎯 Hình thức giao bài</label>
-              <select id="examMode" onchange="onModeChange()">
-                <option value="exam">📝 Thi trực tuyến (Chấm điểm & Giám sát)</option>
-                <option value="homework">📚 Giao bài tập về nhà (Có ngày giao & hạn nộp)</option>
-                <option value="game">🎮 Chế độ Trò chơi (Chuỗi đúng + Khiên + Tấn công)</option>
-              </select>
-            </div>
-            <div id="homeworkDates" style="display:none;grid-template-columns:1fr 1fr;gap:8px;background:#eff6ff;padding:10px;border-radius:10px;border:1px solid #bfdbfe;margin-bottom:10px;">
-              <div class="field" style="margin:0;"><label>📅 Ngày giao</label><input type="datetime-local" id="assignedAt" /></div>
-              <div class="field" style="margin:0;"><label>⏰ Hạn nộp</label><input type="datetime-local" id="dueAt" /></div>
             </div>
             <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:6px;">
               <input type="checkbox" id="showExplain" checked style="width:auto;" /> Cho học sinh xem đáp án & lời giải (\loigiai) sau khi nộp
@@ -287,6 +277,120 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- VIEW: HOMEWORK -->
+    <div id="view-homework" class="view">
+      <div class="page-head">
+        <h2>📚 Giao Bài Tập Về Nhà & Theo Dõi Nộp Bài</h2>
+        <button class="btn" onclick="refreshExamList(false)">🔄 Làm mới danh sách</button>
+      </div>
+
+      <div id="hwStatus" class="status"></div>
+
+      <div class="card">
+        <b style="font-size:15px;">1. Tạo & Giao Bài Tập Về Nhà</b>
+        <p style="margin:4px 0 12px;font-size:12.5px;color:var(--muted);">Bạn có thể giao ngay bộ câu hỏi vừa phân tích ở tab <b>Soạn & Xuất bản đề</b>, hoặc chọn từ một mã đề đã có sẵn trong kho.</p>
+        <div style="display:grid;grid-template-columns:1.3fr 1.2fr 1fr;gap:10px;">
+          <div class="field">
+            <label>Nguồn câu hỏi</label>
+            <select id="hwSourceSelect">
+              <option value="__CURRENT__">📝 Đề đang soạn ở tab Soạn đề</option>
+            </select>
+          </div>
+          <div class="field"><label>Tên bài tập</label><input type="text" id="hwTitle" value="Bài tập về nhà - Thầy Vương NTK" /></div>
+          <div class="field"><label>Mã BTVN (tự sinh nếu trống)</label><input type="text" id="hwCode" placeholder="BTVN01" style="text-transform:uppercase;" /></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:end;">
+          <div class="field" style="margin:0;"><label>📅 Ngày giao</label><input type="datetime-local" id="hwAssignedAt" /></div>
+          <div class="field" style="margin:0;"><label>⏰ Hạn nộp</label><input type="datetime-local" id="hwDueAt" /></div>
+          <button class="btn btn-primary" style="padding:10px 16px;" onclick="publishHomework()">🚀 Giao bài tập ngay</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <b style="font-size:15px;">2. Theo dõi tiến độ & Điểm Bài tập về nhà</b>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="hwMonitorSelect" style="padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);font-size:13px;" onchange="loadHomeworkProgress()"></select>
+            <button class="btn btn-primary" onclick="loadHomeworkProgress()">🔄 Cập nhật</button>
+            <button class="btn btn-success" onclick="exportHomeworkExcel()">📊 Xuất Excel BTVN</button>
+          </div>
+        </div>
+        <div id="hwProgMeta" style="margin-bottom:10px;font-size:13px;font-weight:700;color:#1e3a8a;"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Mã HS</th>
+              <th>Họ và tên</th>
+              <th>Lớp</th>
+              <th>Trạng thái</th>
+              <th>Tiến độ</th>
+              <th>Điểm / 10</th>
+            </tr>
+          </thead>
+          <tbody id="hwTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW: GAME MODE -->
+    <div id="view-game" class="view">
+      <div class="page-head">
+        <h2>🎮 Chế Độ Trò Chơi (Chuỗi Đúng • Khiên • Hấp Thụ • Tấn Công)</h2>
+        <button class="btn" onclick="refreshExamList(false)">🔄 Làm mới danh sách</button>
+      </div>
+
+      <div id="gmStatus" class="status"></div>
+
+      <div class="card">
+        <b style="font-size:15px;">1. Mở Phòng Chơi Mới</b>
+        <p style="margin:4px 0 12px;font-size:12.5px;color:var(--muted);">Học sinh làm từng câu một: đúng liên tiếp 2 câu nhận <b>🛡️ Khiên</b>, 3 câu nhận <b>⚔️ Tấn công (cướp 200đ)</b>, 5 câu nhận <b>🧲 Khiên hấp thụ (cướp ngược 200đ)</b>.</p>
+        <div style="display:grid;grid-template-columns:1.3fr 1.2fr 1fr auto;gap:10px;align-items:end;">
+          <div class="field" style="margin:0;">
+            <label>Nguồn câu hỏi</label>
+            <select id="gmSourceSelect">
+              <option value="__CURRENT__">📝 Đề đang soạn ở tab Soạn đề</option>
+            </select>
+          </div>
+          <div class="field" style="margin:0;"><label>Tên trò chơi</label><input type="text" id="gmTitle" value="Đấu trường Vật Lí - Thầy Vương NTK" /></div>
+          <div class="field" style="margin:0;"><label>Mã phòng (tự sinh nếu trống)</label><input type="text" id="gmCode" placeholder="GAME01" style="text-transform:uppercase;" /></div>
+          <button class="btn btn-primary" style="padding:10px 16px;" onclick="publishGame()">🎮 Mở phòng chơi ngay</button>
+        </div>
+      </div>
+
+      <div class="card" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+          <div>
+            <b style="font-size:16px;">🏆 BẢNG ĐIỀU KHIỂN TRÒ CHƠI TRỰC TIẾP</b>
+            <div id="gmDashMeta" style="font-size:12px;color:#c7d2fe;margin-top:2px;">Chọn mã phòng chơi và bấm Bắt đầu theo dõi.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="gmMonitorSelect" style="padding:8px 12px;border-radius:9px;border:none;font-size:13px;"></select>
+            <button class="btn btn-primary" id="btnGmToggle" onclick="toggleGameMonitor()">▶️ Theo dõi trực tiếp (3s)</button>
+            <button class="btn btn-danger" onclick="endGameNow()">🛑 Kết thúc trò chơi</button>
+          </div>
+        </div>
+        <div id="gmPodium" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;"></div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Hạng</th>
+              <th>Mã HS</th>
+              <th>Họ và tên</th>
+              <th>Điểm Game</th>
+              <th>🔥 Chuỗi</th>
+              <th>🛡️ Khiên / 🧲 Hấp thụ / ⚔️ Tấn công</th>
+              <th>Tiến độ</th>
+              <th>Điểm quy đổi / 10</th>
+            </tr>
+          </thead>
+          <tbody id="gmTableBody"></tbody>
+        </table>
       </div>
     </div>
 
@@ -477,7 +581,10 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('view-' + name).classList.add('active');
       if (btn) btn.classList.add('active');
-      if (name === 'monitor' || name === 'scores' || name === 'bank') refreshExamList(name === 'bank');
+      if (name === 'homework') initHwDates();
+      if (name === 'monitor' || name === 'scores' || name === 'bank' || name === 'homework' || name === 'game') {
+        refreshExamList(name === 'bank');
+      }
     }
 
     function showStatus(id, msg, type = 'info') {
@@ -800,16 +907,209 @@
       }
     }
 
-    function onModeChange() {
-      const m = document.getElementById('examMode').value;
-      const hw = document.getElementById('homeworkDates');
-      hw.style.display = m === 'homework' ? 'grid' : 'none';
-      if (m === 'homework' && !document.getElementById('assignedAt').value) {
+    function initHwDates() {
+      if (!document.getElementById('hwAssignedAt').value) {
         const now = new Date();
         const due = new Date(now.getTime() + 3 * 86400000);
         const fmt = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-        document.getElementById('assignedAt').value = fmt(now);
-        document.getElementById('dueAt').value = fmt(due);
+        document.getElementById('hwAssignedAt').value = fmt(now);
+        document.getElementById('hwDueAt').value = fmt(due);
+      }
+    }
+
+    async function publishHomework() {
+      const src = document.getElementById('hwSourceSelect').value;
+      const title = document.getElementById('hwTitle').value.trim() || 'Bài tập về nhà';
+      const code = document.getElementById('hwCode').value.trim();
+      const assignedAt = document.getElementById('hwAssignedAt').value;
+      const dueAt = document.getElementById('hwDueAt').value;
+
+      if (src === '__CURRENT__') {
+        if (!examSets.length || !examSets[0].length) {
+          showStatus('hwStatus', 'Chưa có đề ở tab Soạn đề! Hãy nạp .tex ở tab Soạn đề hoặc chọn 1 mã đề có sẵn ở ô Nguồn câu hỏi.', 'err');
+          return;
+        }
+        showStatus('hwStatus', '⏳ Đang giao bài tập về nhà...', 'info');
+        const r = await fetch('/local/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            base_code: code,
+            base_title: title,
+            duration_minutes: 999,
+            show_explanation: true,
+            lock_until_all_done: false,
+            shuffle_per_student: false,
+            allowed_students: parseRosterText(),
+            mode: 'homework',
+            assigned_at: assignedAt,
+            due_at: dueAt,
+            sets: [examSets[0]]
+          })
+        });
+        const res = await r.json();
+        if (!res.ok) { showStatus('hwStatus', '❌ ' + (res.error || 'Lỗi giao BTVN.'), 'err'); return; }
+        const lk = res.links[0];
+        navigator.clipboard.writeText(lk.url).catch(() => {});
+        showStatus('hwStatus', `✅ Đã giao BTVN <b>${lk.code}</b> (đã copy link): <a href="${lk.url}" target="_blank">${lk.url}</a>`, 'ok');
+        refreshExamList(false);
+      } else {
+        showStatus('hwStatus', '⏳ Đang tạo BTVN từ mã đề ' + src + '...', 'info');
+        const r = await fetch(`/local/clone-exam/${encodeURIComponent(src)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ new_code: code, new_title: title, mode: 'homework', assigned_at: assignedAt, due_at: dueAt })
+        });
+        const res = await r.json();
+        if (!res.ok) { showStatus('hwStatus', '❌ ' + (res.error || 'Lỗi tạo BTVN.'), 'err'); return; }
+        navigator.clipboard.writeText(res.student_url).catch(() => {});
+        showStatus('hwStatus', `✅ Đã giao BTVN <b>${res.new_code}</b> (đã copy link): <a href="${res.student_url}" target="_blank">${res.student_url}</a>`, 'ok');
+        refreshExamList(false);
+      }
+    }
+
+    async function loadHomeworkProgress() {
+      const code = document.getElementById('hwMonitorSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/monitor/${encodeURIComponent(code)}`);
+      const data = await r.json();
+      const sessions = data.sessions || [];
+      const done = sessions.filter(s => s.status === 'submitted').length;
+      const totalTarget = data.allowed_count > 0 ? data.allowed_count : sessions.length;
+      const dueStr = data.due_at ? data.due_at.replace('T', ' ') : 'Không giới hạn';
+      document.getElementById('hwProgMeta').innerHTML = `📌 Mã BTVN: <b>${escapeHtml(code)}</b> &nbsp;|&nbsp; ⏰ Hạn nộp: <b>${escapeHtml(dueStr)}</b> &nbsp;|&nbsp; ✅ Đã nộp: <b>${done}/${totalTarget}</b> học sinh`;
+      document.getElementById('hwTableBody').innerHTML = sessions.map(s => `
+        <tr class="${s.status === 'submitted' ? 'row-done' : ''}">
+          <td><b>🆔 ${escapeHtml(s.student_id)}</b></td>
+          <td>🧑‍🎓 <b>${escapeHtml(s.student_name)}</b></td>
+          <td>🏫 ${escapeHtml(s.student_class || '-')}</td>
+          <td>${s.status === 'submitted' ? '✅ Đã nộp' : '📝 Đang làm dở'}</td>
+          <td>${s.answered_count || 0}/${s.total_questions || 0} câu</td>
+          <td><b>${s.score !== null && s.score !== undefined ? s.score + '/' + s.max_score : '-'}</b></td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" style="color:var(--muted);">Chưa có học sinh nào làm bài tập này.</td></tr>';
+    }
+
+    async function exportHomeworkExcel() {
+      const code = document.getElementById('hwMonitorSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/export-excel/${encodeURIComponent(code)}`);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `BTVN_${code}.xlsx`;
+      a.click();
+    }
+
+    async function publishGame() {
+      const src = document.getElementById('gmSourceSelect').value;
+      const title = document.getElementById('gmTitle').value.trim() || 'Trò chơi Quiz';
+      const code = document.getElementById('gmCode').value.trim();
+
+      if (src === '__CURRENT__') {
+        if (!examSets.length || !examSets[0].length) {
+          showStatus('gmStatus', 'Chưa có đề ở tab Soạn đề! Hãy nạp .tex ở tab Soạn đề hoặc chọn 1 mã đề có sẵn ở ô Nguồn câu hỏi.', 'err');
+          return;
+        }
+        showStatus('gmStatus', '⏳ Đang mở phòng chơi...', 'info');
+        const r = await fetch('/local/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            base_code: code,
+            base_title: title,
+            duration_minutes: 60,
+            show_explanation: true,
+            lock_until_all_done: false,
+            shuffle_per_student: false,
+            allowed_students: parseRosterText(),
+            mode: 'game',
+            sets: [examSets[0]]
+          })
+        });
+        const res = await r.json();
+        if (!res.ok) { showStatus('gmStatus', '❌ ' + (res.error || 'Lỗi mở phòng chơi.'), 'err'); return; }
+        const lk = res.links[0];
+        navigator.clipboard.writeText(lk.url).catch(() => {});
+        showStatus('gmStatus', `✅ Đã mở phòng chơi <b>${lk.code}</b> (đã copy link): <a href="${lk.url}" target="_blank">${lk.url}</a>`, 'ok');
+        refreshExamList(false);
+      } else {
+        showStatus('gmStatus', '⏳ Đang mở phòng chơi từ mã đề ' + src + '...', 'info');
+        const r = await fetch(`/local/clone-exam/${encodeURIComponent(src)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ new_code: code, new_title: title, mode: 'game' })
+        });
+        const res = await r.json();
+        if (!res.ok) { showStatus('gmStatus', '❌ ' + (res.error || 'Lỗi mở phòng chơi.'), 'err'); return; }
+        navigator.clipboard.writeText(res.student_url).catch(() => {});
+        showStatus('gmStatus', `✅ Đã mở phòng chơi <b>${res.new_code}</b> (đã copy link): <a href="${res.student_url}" target="_blank">${res.student_url}</a>`, 'ok');
+        refreshExamList(false);
+      }
+    }
+
+    let gmTimer = null;
+    function toggleGameMonitor() {
+      const btn = document.getElementById('btnGmToggle');
+      if (gmTimer) {
+        clearInterval(gmTimer);
+        gmTimer = null;
+        btn.textContent = '▶️ Theo dõi trực tiếp (3s)';
+      } else {
+        fetchGameMonitor();
+        gmTimer = setInterval(fetchGameMonitor, 3000);
+        btn.textContent = '⏸️ Dừng theo dõi';
+      }
+    }
+
+    async function fetchGameMonitor() {
+      const code = document.getElementById('gmMonitorSelect').value;
+      if (!code) return;
+      const r = await fetch(`/local/monitor/${encodeURIComponent(code)}`);
+      const data = await r.json();
+      const sessions = data.sessions || [];
+      const ranked = [...sessions]
+        .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0 } }))
+        .sort((a, b) => (b._g.points || 0) - (a._g.points || 0));
+
+      const medals = ['🥇 HẠNG 1', '🥈 HẠNG 2', '🥉 HẠNG 3'];
+      document.getElementById('gmPodium').innerHTML = [0, 1, 2].map(idx => {
+        const p = ranked[idx];
+        if (!p) return `<div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;opacity:0.6;">${medals[idx]}<br>-</div>`;
+        return `<div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);border-radius:10px;padding:12px;text-align:center;">
+          <div style="font-size:12px;font-weight:700;color:#fde68a;">${medals[idx]}</div>
+          <div style="font-size:15px;font-weight:800;margin:4px 0;">🧑‍🎓 ${escapeHtml(p.student_name)}</div>
+          <div style="font-size:20px;font-weight:900;color:#a5f3fc;">🏆 ${p._g.points} điểm</div>
+          <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks}</div>
+        </div>`;
+      }).join('');
+      document.getElementById('gmDashMeta').textContent = `Phòng ${code} • ${sessions.length} người chơi • Cập nhật mỗi 3s`;
+
+      document.getElementById('gmTableBody').innerHTML = ranked.map((p, idx) => {
+        const g = p._g;
+        const m = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : idx + 1));
+        const sc = p.score !== null && p.score !== undefined ? `${p.score}/${p.max_score}` : '-';
+        return `<tr>
+          <td><b>${m}</b></td>
+          <td><b>🆔 ${escapeHtml(p.student_id)}</b></td>
+          <td>🧑‍🎓 <b>${escapeHtml(p.student_name)}</b></td>
+          <td><b style="color:var(--primary);font-size:14px;">🏆 ${g.points}đ</b></td>
+          <td>🔥 ${g.streak}</td>
+          <td>🛡️ ${g.shield} &nbsp;|&nbsp; 🧲 ${g.absorb_shield} &nbsp;|&nbsp; ⚔️ ${g.attacks}</td>
+          <td>${p.answered_count || 0}/${p.total_questions || 0}</td>
+          <td><b>${sc}</b></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Chưa có học sinh nào vào phòng chơi.</td></tr>';
+    }
+
+    async function endGameNow() {
+      const code = document.getElementById('gmMonitorSelect').value;
+      if (!code || !confirm(`Kết thúc trò chơi ${code} và chốt bảng xếp hạng?`)) return;
+      const r = await fetch(`/local/end-exam/${encodeURIComponent(code)}`, { method: 'POST' });
+      const res = await r.json();
+      if (res.ok) {
+        alert(`🏁 Đã kết thúc trò chơi ${code}!`);
+        fetchGameMonitor();
       }
     }
 
@@ -830,9 +1130,7 @@
           lock_until_all_done: document.getElementById('lockUntilAllDone').checked,
           shuffle_per_student: document.getElementById('shufflePerStudent').checked,
           allowed_students: parseRosterText(),
-          mode: document.getElementById('examMode').value,
-          assigned_at: document.getElementById('assignedAt').value,
-          due_at: document.getElementById('dueAt').value,
+          mode: 'exam',
           sets: examSets
         })
       });
@@ -853,11 +1151,24 @@
       try {
         const r = await fetch('/local/exams');
         const data = await r.json();
-        const opts = (data.codes || []).map(c => `<option value="${c}">${c}</option>`).join('');
+        const codes = data.codes || [];
+        const exams = data.exams || codes.map(c => ({ code: c, mode: 'exam' }));
+        const opts = codes.map(c => `<option value="${c}">${c}</option>`).join('');
         document.getElementById('monExamSelect').innerHTML = opts;
         document.getElementById('scoreExamSelect').innerHTML = opts;
         document.getElementById('bankExamSelect').innerHTML = opts;
-        if (autoLoadBank && (data.codes || []).length) loadExamDetail();
+
+        const srcOpts = `<option value="__CURRENT__">📝 Đề đang soạn ở tab Soạn đề</option>` +
+          codes.map(c => `<option value="${c}">📋 Lấy từ mã đề: ${c}</option>`).join('');
+        document.getElementById('hwSourceSelect').innerHTML = srcOpts;
+        document.getElementById('gmSourceSelect').innerHTML = srcOpts;
+
+        const hwCodes = exams.filter(e => e.mode === 'homework').map(e => e.code);
+        const gmCodes = exams.filter(e => e.mode === 'game').map(e => e.code);
+        document.getElementById('hwMonitorSelect').innerHTML = (hwCodes.length ? hwCodes : codes).map(c => `<option value="${c}">${c}</option>`).join('');
+        document.getElementById('gmMonitorSelect').innerHTML = (gmCodes.length ? gmCodes : codes).map(c => `<option value="${c}">${c}</option>`).join('');
+
+        if (autoLoadBank && codes.length) loadExamDetail();
       } catch (e) {}
     }
 

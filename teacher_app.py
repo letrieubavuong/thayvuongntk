@@ -118,8 +118,14 @@ class SupabaseClient:
             r = c.get(
                 f"{self.url}/rest/v1/exams",
                 headers=self._headers(),
-                params={"select": "code,title,duration_minutes,created_at", "order": "created_at.desc"},
+                params={"select": "code,title,duration_minutes,created_at,mode,assigned_at,due_at", "order": "created_at.desc"},
             )
+            if r.status_code == 400:
+                r = c.get(
+                    f"{self.url}/rest/v1/exams",
+                    headers=self._headers(),
+                    params={"select": "code,title,duration_minutes,created_at", "order": "created_at.desc"},
+                )
             r.raise_for_status()
             return r.json()
 
@@ -412,9 +418,9 @@ async def publish_sets(req: PublishReq):
 async def get_exams():
     c = _get_client()
     if not c.is_ready():
-        return {"codes": []}
+        return {"codes": [], "exams": []}
     exams = c.list_exams()
-    return {"codes": [e["code"] for e in exams]}
+    return {"codes": [e["code"] for e in exams], "exams": exams}
 
 
 @local_app.get("/local/exam-detail/{code}")
@@ -552,6 +558,9 @@ async def reopen_exam(code: str):
 class CloneReq(BaseModel):
     new_code: str = ""
     new_title: str = ""
+    mode: str = ""
+    assigned_at: str = ""
+    due_at: str = ""
 
 
 @local_app.post("/local/clone-exam/{code}")
@@ -564,6 +573,7 @@ async def clone_exam(code: str, req: CloneReq):
     if not new_code:
         new_code = f"{exam['code']}-{''.join(random.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(3))}"
     new_title = req.new_title.strip() or f"{exam.get('title', 'Đề thi')} ({new_code})"
+    target_mode = req.mode if req.mode in ("exam", "homework", "game") else exam.get("mode", "exam")
     c.save_exam({
         "code": new_code,
         "title": new_title,
@@ -571,6 +581,10 @@ async def clone_exam(code: str, req: CloneReq):
         "show_explanation": exam.get("show_explanation", True),
         "lock_until_all_done": exam.get("lock_until_all_done", True),
         "shuffle_per_student": exam.get("shuffle_per_student", False),
+        "allowed_students": exam.get("allowed_students", []),
+        "mode": target_mode,
+        "assigned_at": req.assigned_at.strip(),
+        "due_at": req.due_at.strip(),
         "is_closed": False,
         "announcement": "",
         "questions": exam.get("questions", []),
