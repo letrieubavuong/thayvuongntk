@@ -964,7 +964,7 @@
       const opts = list.map(w =>
         `<option>Câu ${w.q_num}: HS chọn ${escapeHtml(w.user_ans)} • Đúng: ${escapeHtml(w.correct_ans)}</option>`
       ).join('');
-      return `<select style="width:100%;max-width:210px;padding:5px 8px;border:1.5px solid #fecaca;border-radius:7px;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:700;">
+      return `<select class="wrong-select" style="width:100%;max-width:220px;padding:5px 8px;border:1.5px solid #fecaca;border-radius:7px;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:700;">
         <option>❌ Câu sai (${list.length}): ${nums}</option>
         ${opts}
       </select>`;
@@ -1081,6 +1081,7 @@
     }
 
     async function fetchGameMonitor() {
+      if (document.activeElement && document.activeElement.classList.contains('wrong-select')) return;
       const code = document.getElementById('gmMonitorSelect').value;
       if (!code) return;
       const r = await fetch(`/local/monitor/${encodeURIComponent(code)}`);
@@ -1516,6 +1517,7 @@
       }
 
       document.getElementById('monSummary').textContent = `📌 Mã đề ${code} — Đang làm: ${doing} | Đã nộp: ${done} (xếp theo điểm cao → thấp • cập nhật 3s)`;
+      if (document.activeElement && document.activeElement.classList.contains('wrong-select')) return;
       document.getElementById('monCardGrid').innerHTML = sorted.map((s, idx) => {
         const v = s.violation_count || 0;
         const idle = s.idle_seconds || 0;
