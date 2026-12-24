@@ -774,8 +774,14 @@
         });
         const hdata = await r.json().catch(() => ({}));
         if (hdata.exam_ended && isExamActive) {
-          alert('⏰ Giáo viên đã kết thúc bài thi! Hệ thống tự động nộp bài và báo điểm.');
-          submitExam(true);
+          if (currentExam && currentExam.mode === 'game') {
+            isExamActive = false;
+            alert('⏰ Giáo viên đã kết thúc trò chơi! Hệ thống tự động tổng kết và báo điểm.');
+            finishGameScreen();
+          } else {
+            alert('⏰ Giáo viên đã kết thúc bài thi! Hệ thống tự động nộp bài và báo điểm.');
+            submitExam(true);
+          }
           return;
         }
         if (isExamActive && typeof hdata.remaining_seconds === 'number' && hdata.remaining_seconds > remainingSec + 15) {
@@ -1006,6 +1012,12 @@
           gameState = d.game || gameState;
           gamePlayers = d.players || [];
           updateGameHud();
+          if (d.exam_ended && isExamActive) {
+            isExamActive = false;
+            alert('⏰ Giáo viên đã kết thúc trò chơi! Hệ thống tự động tổng kết và báo điểm.');
+            finishGameScreen();
+            return;
+          }
           if (d.teacher_alert && d.teacher_alert.id) {
             showTeacherAlert(d.teacher_alert);
           }
@@ -1225,15 +1237,28 @@
       isExamActive = false;
       if (heartbeatInterval) clearInterval(heartbeatInterval);
       clearInterval(gameStatePoll);
+      ['rewardModal', 'attackModal', 'cheatModal', 'teacherAlertModal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
       document.getElementById('gameView').style.display = 'none';
       const rv = document.getElementById('resultView');
       rv.style.display = 'block';
+      const topHtml = (gamePlayers || []).slice(0, 5).map((p, idx) => {
+        const me = (p.student_id || '').toUpperCase() === currentStudentId;
+        const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
+        return `<div style="display:flex;justify-content:space-between;padding:8px 12px;border-radius:8px;background:${me ? '#eef2ff' : '#f8fafc'};border:1px solid ${me ? '#818cf8' : '#e2e8f0'};margin-bottom:6px;font-size:14px;">
+          <span>${medal} <b>${escapeHtml(p.student_name)}</b></span>
+          <span style="font-weight:800;color:var(--primary);">${p.points} điểm</span>
+        </div>`;
+      }).join('');
       rv.innerHTML = `
         <div class="score-banner">
           <div style="font-size:14px;font-weight:700;color:var(--muted);">🏁 HOÀN THÀNH TRÒ CHƠI — THẦY VƯƠNG NTK</div>
           <div class="score-big">🏆 ${gameState.points || 0} điểm</div>
           <div style="font-size:14px;margin-top:8px;">Cảm ơn bạn đã tham gia! Điểm làm bài đã được lưu tự động về bảng điểm của Giáo viên.</div>
         </div>
+        ${topHtml ? `<div class="card" style="margin-top:14px;"><h3 style="margin:0 0 10px;">🏅 Bảng xếp hạng chung cuộc</h3>${topHtml}</div>` : ''}
       `;
     }
 
