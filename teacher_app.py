@@ -487,8 +487,16 @@ async def del_exam(code: str):
 
 @local_app.get("/local/monitor/{code}")
 async def monitor_exam(code: str):
-    sessions = _get_client().list_sessions(code)
-    return {"sessions": sessions}
+    c = _get_client()
+    exam = c.get_exam(code) or {}
+    sessions = c.list_sessions(code)
+    return {
+        "sessions": sessions,
+        "mode": exam.get("mode", "exam"),
+        "assigned_at": exam.get("assigned_at", ""),
+        "due_at": exam.get("due_at", ""),
+        "allowed_count": len(exam.get("allowed_students") or []),
+    }
 
 
 @local_app.post("/local/reset-student/{code}/{student_id}")

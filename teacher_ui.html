@@ -363,6 +363,18 @@
         </div>
       </div>
 
+      <div id="gameDashboardCard" class="card" style="display:none;background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+          <b style="font-size:16px;">🎮 BẢNG ĐIỀU KHIỂN TRÒ CHƠI — TOP DẪN ĐẦU</b>
+          <span id="gameDashMeta" style="font-size:12.5px;color:#c7d2fe;"></span>
+        </div>
+        <div id="gamePodium" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;"></div>
+      </div>
+
+      <div id="hwDashboardCard" class="card" style="display:none;background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;margin-bottom:16px;">
+        <div id="hwDashMeta" style="font-size:13.5px;font-weight:700;"></div>
+      </div>
+
       <div class="card">
         <div id="monSummary" style="margin-bottom:12px;font-size:13.5px;font-weight:700;color:#312e81;">Chọn mã đề và bấm Bắt đầu theo dõi.</div>
         <table>
@@ -1132,6 +1144,42 @@
       document.getElementById('statViolStudents').textContent = violStudents;
       document.getElementById('statTotalViol').textContent = totalViol;
       const sorted = [...sessions].sort((a, b) => (b.violation_count || 0) - (a.violation_count || 0));
+
+      // Game Control Panel
+      const gameCard = document.getElementById('gameDashboardCard');
+      const hasGame = data.mode === 'game' || sessions.some(s => s.draft_answers && s.draft_answers._game);
+      if (hasGame) {
+        gameCard.style.display = 'block';
+        const ranked = [...sessions]
+          .map(s => ({ ...s, _g: (s.draft_answers && s.draft_answers._game) || { points: 0, streak: 0, shield: 0, absorb_shield: 0, attacks: 0 } }))
+          .sort((a, b) => (b._g.points || 0) - (a._g.points || 0));
+        const medals = ['🥇 HẠNG 1', '🥈 HẠNG 2', '🥉 HẠNG 3'];
+        document.getElementById('gamePodium').innerHTML = [0, 1, 2].map(idx => {
+          const p = ranked[idx];
+          if (!p) return `<div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;opacity:0.6;">${medals[idx]}<br>-</div>`;
+          return `<div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);border-radius:10px;padding:12px;text-align:center;">
+            <div style="font-size:12px;font-weight:700;color:#fde68a;">${medals[idx]}</div>
+            <div style="font-size:15px;font-weight:800;margin:4px 0;">🧑‍🎓 ${escapeHtml(p.student_name)}</div>
+            <div style="font-size:20px;font-weight:900;color:#a5f3fc;">🏆 ${p._g.points} điểm</div>
+            <div style="font-size:12px;margin-top:4px;color:#e0e7ff;">🔥${p._g.streak} • 🛡️${p._g.shield} • 🧲${p._g.absorb_shield} • ⚔️${p._g.attacks}</div>
+          </div>`;
+        }).join('');
+        document.getElementById('gameDashMeta').textContent = `Người chơi: ${sessions.length} • Đang cập nhật mỗi 3s`;
+      } else {
+        gameCard.style.display = 'none';
+      }
+
+      // Homework Panel
+      const hwCard = document.getElementById('hwDashboardCard');
+      if (data.mode === 'homework') {
+        hwCard.style.display = 'block';
+        const dueStr = data.due_at ? data.due_at.replace('T', ' ') : 'Không giới hạn';
+        const totalTarget = data.allowed_count > 0 ? data.allowed_count : sessions.length;
+        hwCard.querySelector('#hwDashMeta').innerHTML = `📚 <b>CHẾ ĐỘ BÀI TẬP VỀ NHÀ</b> &nbsp;|&nbsp; ⏰ Hạn nộp: <b>${escapeHtml(dueStr)}</b> &nbsp;|&nbsp; ✅ Đã hoàn thành: <b>${done}/${totalTarget}</b> học sinh`;
+      } else {
+        hwCard.style.display = 'none';
+      }
+
       document.getElementById('monSummary').textContent = `Mã đề ${code} — Đang làm: ${doing} | Đã nộp: ${done} (cập nhật mỗi 3s)`;
       document.getElementById('monTableBody').innerHTML = sorted.map(s => {
         const v = s.violation_count || 0;
